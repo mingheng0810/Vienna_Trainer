@@ -2,6 +2,7 @@
 from dataclasses import dataclass,field,asdict
 import random
 from .multi_capacity_data import QUESTION_BANK,ANSWER_POOL
+from .answer_choices import build_word_bank
 
 def clock_text(seconds):
     seconds=int(seconds)
@@ -46,13 +47,12 @@ class TaskSession:
             chosen+=rng.sample([q for q in QUESTION_BANK if q.category==category],n)
         chosen+=rng.sample([q for q in QUESTION_BANK if q not in chosen],count-len(chosen))
         rng.shuffle(chosen)
+        self.word_bank=build_word_bank(chosen,rng)
         for i,question in enumerate(chosen):
             # All presentations fit inside the original 6 × 3:30 session.
             announce=round((20+i*(1170/count))/5)*5
             due=announce+30 if i%3==1 else None
-            pool=[a for a in ANSWER_POOL if a!=question.answer]
-            options=rng.sample(pool,19)+[question.answer]
-            rng.shuffle(options)
+            options=list(self.word_bank)
             self.tasks.append(Task(question.id,question.category,question.prompt,question.answer,question.source,
                                    announce,due,due-tolerance if due else announce,
                                    due+tolerance if due else announce+35,options))
@@ -83,6 +83,7 @@ class TaskSession:
         if task.due_at is None:
             task.opens_at=now
             task.deadline=now+20
+            self.feedback=''
         self.emit('question_audio_finished',now,question_id=task.question_id,
                   response_open_seconds=task.opens_at,deadline_seconds=task.deadline)
 

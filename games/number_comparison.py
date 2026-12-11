@@ -97,14 +97,17 @@ class Session:
         self.started = pygame.time.get_ticks() if started is None else started
         self.paused_ms = 0
         self.page_started = 0.0
+        self.global_advance_done = False
         self.finished_seconds = None
         self.record = None
         self.active_tab = 0
         self.selected_word = None
+        self.answered_words = set()
+        self.last_bank_click = None
         self.session_log = session_record.SessionLog("number_comparison",
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
-             "page_limit_seconds": PAGE_LIMIT_SECONDS, **self.settings},
-            scoring={"version": "multi-capacity-v1", "number_comparison_separate": True,
+             "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210", **self.settings},
+            scoring={"version": "multi-capacity-v2", "number_comparison_separate": True,
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
         self.quiz = TaskSession(rng, count=self.settings['question_count'] or None,
@@ -114,7 +117,7 @@ class Session:
         self.audio_failed = False
 
     def bank_options(self):
-        return self.presentation_task.options if self.presentation_task else ANSWER_POOL[:20]
+        return self.quiz.word_bank if self.quiz else ANSWER_POOL[:30]
 
     def update_questions(self, now=None):
         if not self.quiz or self.finished_seconds is not None:return
@@ -138,6 +141,7 @@ class Session:
         if self.quiz is None or self.selected_word is None:return
         outcome = self.quiz.answer(self.bank_options()[self.selected_word], self.elapsed())
         if outcome in ('correct','wrong'):
+            self.answered_words.add(self.bank_options()[self.selected_word])
             self.selected_word = None
         return outcome
 
@@ -162,11 +166,12 @@ class Session:
                 value=self.pages[self.page_index][row]["right"][column])
 
     def page_remaining(self, now=None):
-        return max(0.0, PAGE_LIMIT_SECONDS - (self.elapsed(now) - self.page_started))
+        return max(0.0, PAGE_LIMIT_SECONDS - self.elapsed(now)) if not self.global_advance_done else None
 
     def advance_if_due(self, now=None):
-        if self.finished_seconds is None and self.page_remaining(now) <= 0:
-            self.submit(now, reason="timeout")
+        if self.finished_seconds is None and not self.global_advance_done and self.elapsed(now) >= PAGE_LIMIT_SECONDS:
+            self.global_advance_done = True
+            self.submit(now, reason="global_3m30")
             return True
         return False
 
@@ -222,7 +227,7 @@ class Session:
             cells = PAGE_COUNT * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.0", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.1", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=PAGE_COUNT, targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
@@ -286,183 +291,11 @@ def button(screen, rect, content):
     text(screen, content, rect.center, 20, center=True, bold=True)
 
 
-def cell_rect(row, column, right=True):
-    return pygame.Rect((385 if right else 65) + column * CELL_WIDTH,
-                       ROW_TOP + row * ROW_HEIGHT, CELL_WIDTH - 3, ROW_HEIGHT - 3)
-
-
-def crossed_number(screen, value, rect, marked, interactive=False):
-    ink = PAPER_INK
-    text(screen, value, rect.center, 18, ink, center=True, bold=True)
-    if marked:
-        theme.draw.line(screen, ink, (rect.x + 4, rect.centery + 7), (rect.right - 4, rect.centery - 7), 2)
-
-
-def bank_option_rect(index):
-    return pygame.Rect(BANK_RECT.x + 5 + (index % 2) * 122,
-                       BANK_RECT.y + 7 + (index // 2) * 33, 120, 31)
-
-
-@lru_cache(maxsize=1)
-def clock_font():
-    return theme.rendering.system_font("Consolas", 29)
-
-
-def draw_comparison(screen, session):
-    text(screen, "左側已劃線的是目標；點擊右側相同數字劃除。", (365, 194), 17, PAPER_INK, center=True)
-    text(screen, "參照區", (206, 225), 16, PAPER_INK, center=True)
-    text(screen, "作答區", (531, 225), 16, PAPER_INK, center=True)
-    for row_index, row in enumerate(session.pages[session.page_index]):
-        y = ROW_TOP + row_index * ROW_HEIGHT
-        theme.draw.rect(screen, WORKSPACE if row_index % 2 == 0 else TABLE_ALT, (32, y, 664, ROW_HEIGHT))
-        text(screen, str(row_index + 1).zfill(2), (36, y + 7), 12, PAPER_INK)
-        for column in range(NUMBERS_PER_SIDE):
-            crossed_number(screen, row["left"][column], cell_rect(row_index, column, False), row["reference_marks"][column])
-            crossed_number(screen, row["right"][column], cell_rect(row_index, column), row["marks"][column], True)
-    theme.draw.line(screen, TABLE_LINE, (368, ROW_TOP), (368, ROW_TOP + ROWS_PER_PAGE * ROW_HEIGHT))
-    marked = sum(sum(row["marks"]) for row in session.pages[session.page_index])
-    text(screen, f"本頁已劃除 {marked} 個・3:30 自動換頁，可提前繼續", (32, 550), 13, PAPER_INK)
-
-
-def fitted_text(screen, content, rect, size=12, color=PAPER_INK, bold=False):
-    while size > 8 and theme.ui_font(size,bold).render(content,True,color).get_width() > rect.width - 4:
-        size -= 1
-    label = theme.ui_font(size,bold).render(content,True,color)
-    screen.blit(label, label.get_rect(midleft=(rect.x+2,rect.centery)))
-
-
-def draw_calendar(screen):
-    text(screen, "Appointment calendar for next week", (365, 194), 19, PAPER_INK, center=True, bold=True)
-    for day_index, (day, entries) in enumerate(CALENDAR):
-        y = 221 + day_index * 66
-        theme.draw.line(screen, TABLE_LINE, (40,y-4),(696,y-4))
-        text(screen,day,(42,y+2),14,PAPER_INK,bold=True)
-        for period,(part,entry) in enumerate(zip(('AM','PM','Evening'),entries)):
-            fitted_text(screen,part,pygame.Rect(151,y+period*22,64,22),12)
-            fitted_text(screen,entry,pygame.Rect(220,y+period*22,476,22),13)
-
-
-def draw_phone_book(screen):
-    text(screen,"Address and Telephone Book",(365,194),20,PAPER_INK,center=True,bold=True)
-    columns=(40,204,420,566)
-    widths=(160,212,142,130)
-    for x,width,heading in zip(columns,widths,PHONE_COLUMNS):
-        fitted_text(screen,heading,pygame.Rect(x,216,width,22),13,bold=True)
-    for row_index,row in enumerate(CONTACTS):
-        y=242+row_index*19
-        theme.draw.line(screen,TABLE_LINE,(40,y-1),(696,y-1))
-        for x,width,value in zip(columns,widths,row):
-            fitted_text(screen,value,pygame.Rect(x,y,width,19),13)
-
-
-def wrapped_lines(content,width,size=14):
-    lines=[];line=''
-    for word in content.split():
-        proposed=(line+' '+word).strip()
-        if line and theme.ui_font(size).render(proposed,True,PAPER_INK).get_width()>width:
-            lines.append(line);line=word
-        else:line=proposed
-    if line:lines.append(line)
-    return lines
-
-
-def draw_question_panel(screen,session):
-    rect=pygame.Rect(32,572,664,56)
-    theme.draw.rect(screen,(232,241,247),rect,border_radius=4)
-    if not session.quiz:
-        caption='Number comparison only. Calendar and telephone book remain available.'
-    elif session.presentation_task is None:
-        caption='Keep comparing numbers. Listen for the first question at 0:20.'
-    else:
-        task=session.presentation_task
-        show_text=session.settings['show_text'] or not session.settings['voice'] or session.audio_failed
-        if task.status=='active':
-            timing=f'When the clock reads {clock_text(task.due_at)}, ' if task.due_at is not None else 'Answer now: '
-            caption=timing+task.prompt if show_text else 'Listen to the question. Answer at the requested time.'
-        else:caption='This question is closed. Keep comparing numbers and wait for the next question.'
-    for i,line in enumerate(wrapped_lines(caption,644,size=13)[:3]):
-        text(screen,line,(42,575+i*16),13,PAPER_INK)
-    feedback=session.quiz.feedback if session.quiz else ''
-    if session.audio_failed:feedback='Audio unavailable; showing question text.'
-    if feedback:
-        for i,line in enumerate(wrapped_lines(feedback,248,size=12)[:3]):
-            text(screen,line,(720,121+i*15),12,PAPER_INK)
-
-
-def draw_session(screen, session):
-    screen.fill(WORKSPACE)
-    theme.draw.rect(screen,theme.NAVY,(0,0,1000,49))
-    text(screen,'Time: '+time_text(session.elapsed()),(24,12),18)
-    text(screen,'MH Multi-Capacity｜刪數字與問答',(500,24),22,center=True,bold=True)
-    for rect,caption in ((PAUSE_BUTTON,'Pause'),(EXIT_BUTTON,'Exit')):
-        text(screen,caption,rect.center,17,center=True)
-    clock_rect=pygame.Rect(32,79,112,39)
-    theme.draw.rect(screen,(25,30,35),clock_rect)
-    theme.draw.rect(screen,TABLE_LINE,clock_rect,2)
-    clock_label=clock_font().render(time_text(session.elapsed()),True,(244,250,255))
-    screen.blit(clock_label,clock_label.get_rect(center=clock_rect.center))
-    text(screen,f'第 {session.page_index+1} / {PAGE_COUNT} 頁',(165,88),19,PAPER_INK)
-    text(screen,f'本頁剩餘 {time_text(math.ceil(session.page_remaining()))}',(380,88),19,PAPER_INK)
-    presented=session.quiz.metrics()['questions_presented'] if session.quiz else 0
-    total=len(session.quiz.tasks) if session.quiz else 0
-    text(screen,f'問答 {presented} / {total}',(720,89),18,PAPER_INK)
-    text(screen,session_record.APP_VERSION,(720,65),12,PAPER_INK)
-    for index,(rect,caption) in enumerate(zip(TAB_RECTS,('Comparison Task','Calendar','Telephone book'))):
-        theme.draw.rect(screen,(44,92,159) if session.active_tab==index else theme.NAVY,rect)
-        theme.draw.rect(screen,TABLE_LINE,rect,1)
-        text(screen,caption,rect.center,18,center=True,bold=session.active_tab==index)
-    if session.active_tab==0:draw_comparison(screen,session)
-    elif session.active_tab==1:draw_calendar(screen)
-    else:draw_phone_book(screen)
-    text(screen,'Word bank / Answer options',(846,194),17,PAPER_INK,center=True,bold=True)
-    theme.draw.rect(screen,(230,234,238),BANK_RECT)
-    theme.draw.rect(screen,TABLE_LINE,BANK_RECT,1)
-    options=session.bank_options()
-    for index,value in enumerate(options):
-        rect=bank_option_rect(index)
-        selected=session.selected_word==index
-        if selected:theme.draw.rect(screen,theme.SELECTED,rect,border_radius=3)
-        fitted_text(screen,value,rect,12,theme.TEXT if selected else PAPER_INK,bold=True)
-    slot=pygame.Rect(730,557,232,28)
-    theme.draw.rect(screen,(30,34,40),slot)
-    if session.selected_word is not None:
-        fitted_text(screen,options[session.selected_word],slot,15,theme.TEXT)
-    button(screen,ANSWER_BUTTON,'Answer / 送出')
-    caption=('完成六頁' if session.page_index==PAGE_COUNT-1 else 'Continue →') if session.active_tab==0 else '回到刪數字'
-    button(screen,NEXT_BUTTON,caption)
-    draw_question_panel(screen,session)
-    text(screen,'Esc 暫停   F11 全螢幕   Enter 送出答案   R 重播語音',(32,637),14,PAPER_INK)
-    text(screen,'依左上總時鐘回答；刪數字與問答分開計分。提前完成六頁會結束本局。',(32,664),13,PAPER_INK)
-
-
-def handle_click(session, position):
-    """Only the comparison grid and its Continue button can change scored answers."""
-    if PAUSE_BUTTON.collidepoint(position):
-        return "pause"
-    if EXIT_BUTTON.collidepoint(position):
-        return "pause"
-    for index, rect in enumerate(TAB_RECTS):
-        if rect.collidepoint(position):
-            session.active_tab = index
-            return None
-    for index in range(len(session.bank_options())):
-        if bank_option_rect(index).collidepoint(position):
-            session.selected_word = None if session.selected_word == index else index
-            return None
-    if ANSWER_BUTTON.collidepoint(position):
-        session.answer_question()
-        return None
-    if NEXT_BUTTON.collidepoint(position):
-        if session.active_tab != 0:
-            session.active_tab = 0
-            return None
-        return "submit"
-    if session.active_tab == 0:
-        for row in range(ROWS_PER_PAGE):
-            for column in range(NUMBERS_PER_SIDE):
-                if cell_rect(row, column).collidepoint(position):
-                    session.toggle(row, column)
-    return None
+# Keep all gameplay hit targets and drawings in the same reference-style layout.
+from .multi_capacity_view import (
+    cell_rect, bank_option_rect, draw_session, handle_click,
+    NEXT_BUTTON, CALENDAR_BUTTON, PHONE_BUTTON, CLOSE_BUTTON, BANK_RECT,
+)
 
 
 def draw_preview(screen, rect):
@@ -500,7 +333,7 @@ def intro(screen):
         text(screen, "Multi-Capacity｜刪數字與問答", (500, 114), 33, center=True, bold=True)
         draw_preview(screen, pygame.Rect(210, 161, 580, 267))
         text(screen, "每列左右各五個數字，找出右側與左側劃線目標相同的數字。", (500, 462), 19, center=True)
-        text(screen, "同一列前兩位固定；每頁 10 列，共六頁；每頁限時 3:30，空白也換頁。", (500, 501), 19, center=True)
+        text(screen, "同一列前兩位固定；每頁 10 列，共六頁；總時間到 3:30 只強制換頁一次。", (500, 501), 19, center=True)
         text(screen, "50 題題庫，每局抽 12～15 題；英文語音，題目文字可選擇顯示。", (500, 540), 17, theme.MUTED, center=True)
         button(screen, start, "前往練習設定")
         text(screen, "Enter 開始    Esc 返回", (500, 662), 17, theme.MUTED, center=True)
@@ -671,6 +504,9 @@ def run():
                     return
                 action = None
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    if session.active_tab:
+                        session.active_tab=0
+                        continue
                     action = "pause"
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     action = handle_click(session, event.pos)

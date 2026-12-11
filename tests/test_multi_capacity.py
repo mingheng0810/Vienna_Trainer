@@ -19,7 +19,7 @@ class QuestionBankTests(unittest.TestCase):
         self.assertEqual(data.CONTACTS[8][3],'833-4852')
         for contact,question in zip(data.CONTACTS,data.QUESTION_BANK[:16]):
             self.assertEqual(contact[3],question.answer)
-        self.assertIn('Free.',data.CALENDAR[3][1])
+        self.assertEqual(data.CALENDAR[3][1][2],'')
         expected=[18,21,8,1220,1230,95,40,60,12,220]
         self.assertEqual([int(q.answer) for q in data.QUESTION_BANK if q.category=='arithmetic'],expected)
         for q in data.QUESTION_BANK:
@@ -33,8 +33,9 @@ class QuestionBankTests(unittest.TestCase):
             self.assertEqual(len({t.question_id for t in session.tasks}),len(session.tasks))
             self.assertEqual({t.category for t in session.tasks},{'telephone','calendar','arithmetic','sequence','classification'})
             for task in session.tasks:
-                self.assertEqual(len(task.options),20)
-                self.assertEqual(len(set(task.options)),20)
+                self.assertEqual(len(task.options),30)
+                self.assertEqual(len(set(task.options)),30)
+                self.assertEqual(task.options,session.word_bank)
                 self.assertEqual(task.options.count(task.correct_answer),1)
                 self.assertLess(task.deadline,1260)
                 if task.due_at is not None:self.assertEqual(task.due_at%5,0)
@@ -105,14 +106,15 @@ class IntegrationTests(unittest.TestCase):
             root=Path(directory)
             with patch.object(theme,'result_path',lambda name:root/name):
                 session=numbers.Session(random.Random(1),started=0,settings={'question_count':12,'voice':False})
-                for second in range(1261):
+                for second in range(1221):
                     session.update_questions(second*1000)
                     task=session.quiz.active
                     if task and (task.due_at is None or second==task.due_at):
                         session.quiz.answer(task.correct_answer,second)
                     session.advance_if_due(second*1000)
+                    if second in (150,350,500,700,1220):session.submit(second*1000)
                     if session.finished_seconds is not None:break
-                self.assertEqual(session.finished_seconds,1260)
+                self.assertEqual(session.finished_seconds,1220)
                 self.assertEqual(session.quiz.metrics()['question_correct'],12)
                 self.assertEqual(session.quiz.metrics()['question_missed'],0)
                 numbers.save_session(session);numbers.save_session(session)
@@ -140,7 +142,7 @@ class IntegrationTests(unittest.TestCase):
             task=session.quiz.active
             index=session.bank_options().index(task.correct_answer)
             numbers.handle_click(session,numbers.bank_option_rect(index).center)
-            numbers.handle_click(session,numbers.ANSWER_BUTTON.center)
+            session.answer_question()
             self.assertEqual(task.status,'correct')
         canvas=rendering.Canvas((1000,700),pygame.Surface((1000,700)))
         for tab in range(3):

@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.0"
+APP_VERSION = "v0.9.1"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -208,7 +208,7 @@ class SessionLog:
             if self.samples:
                 fields = ["time_seconds"] + sorted({key for row in self.samples for key in row} - {"time_seconds"})
                 atomic_text(self.path.parent / "samples.csv", csv_text(self.samples, fields))
-            atomic_text(self.path.parent / "report.html", render_report(self.record))
+            atomic_text(self.path.parent / "report.html", render_report(self.record,[r for _,r in read_records(self.path.parents[3])]))
             rebuild_index(self.path.parents[3])
             self.error = ""
             return True
@@ -244,7 +244,7 @@ def esc(value):
     return html.escape(str(value))
 
 
-STYLE = """body{font:16px system-ui,'Microsoft JhengHei',sans-serif;background:#eef3f8;color:#0a1e3d;margin:0;padding:24px}main{max-width:1100px;margin:auto;background:white;padding:28px;border-radius:12px}h1{font-size:27px}h2{margin-top:32px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;border-bottom:1px solid #dce5ee;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f4f7fa;border:1px solid #cad7e3}small,.muted{color:#52677c}button{margin:6px;padding:9px 15px;cursor:pointer}.scroll{max-height:420px;overflow:auto}img{max-width:100%}.warn{background:#fff2cc;padding:12px}a{color:#005aa0}summary{cursor:pointer}select{padding:9px;max-width:100%}@media print{.scroll{max-height:none;overflow:visible}button{display:none}}"""
+STYLE = """body{font:16px system-ui,'Microsoft JhengHei',sans-serif;background:#eef3f8;color:#0a1e3d;margin:0;padding:24px}main{max-width:1100px;margin:auto;background:white;padding:28px;border-radius:12px}h1{font-size:27px;background:#0a1e3d;color:white;padding:20px;border-bottom:4px solid #00e5ff}thead{background:#e6edf4}tbody tr:nth-child(even){background:#f1f4f7}svg{break-inside:avoid}h2{margin-top:32px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;border-bottom:1px solid #dce5ee;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f4f7fa;border:1px solid #cad7e3}small,.muted{color:#52677c}button{margin:6px;padding:9px 15px;cursor:pointer}.scroll{max-height:420px;overflow:auto}img{max-width:100%}.warn{background:#fff2cc;padding:12px}a{color:#005aa0}summary{cursor:pointer}select{padding:9px;max-width:100%}@media print{.scroll{max-height:none;overflow:visible}button{display:none}}"""
 
 
 def fmt_time(value):
@@ -261,7 +261,8 @@ def event_details(event):
                    'expected_answer':'正確答案','due_seconds':'指定作答秒數','deadline_seconds':'作答期限秒數',
                    'response_open_seconds':'可作答起始秒數','timing_offset_seconds':'相對指定時間偏差秒數',
                    'response_seconds':'作答反應秒數'})
-    reasons = {"session_end": "測驗結束仍未作答", "response_timeout": "超過反應時限",
+    reasons = {"global_3m30":"總時間到3:30，唯一一次強制換頁","manual":"手動Next",
+               "session_end": "測驗結束仍未作答", "response_timeout": "超過反應時限",
                "no_pending_target": "沒有等待回應的跳格目標", "no_active_square": "沒有正方形目標"}
     def readable(value):
         return f"{value:.4f}".rstrip("0").rstrip(".") if isinstance(value, float) else str(value)
@@ -291,7 +292,7 @@ def line_chart(points, title, unit="%", maximum=None):
     return f'<svg viewBox="0 0 980 245" role="img" aria-label="{esc(title)}"><text x="25" y="25">{esc(title)}</text><path d="M58 45 V200 H940" stroke="#52677c" fill="none"/><text x="4" y="55">{maximum:g}</text><text x="25" y="200">0</text><text x="58" y="229">0</text><text x="830" y="229">{x_max:g}</text><polyline points="{line}" fill="none" stroke="#0a75a0" stroke-width="2"/>{dots}</svg>'
 
 
-def render_report(record):
+def render_report(record,history=None):
     duration = max(.001, record["duration_seconds"])
     errors = sorted((event for event in record["events"] if event["kind"] in ERRORS), key=lambda e: e["time_seconds"])
     kinds = [kind for kind in KINDS if kind in {e["kind"] for e in errors}]
@@ -327,11 +328,18 @@ def render_report(record):
     else:
         from question_report import render as render_questions
     question_section=render_questions(record,line_chart)
+    if __package__:
+        from .multi_capacity_profile import render as render_profile
+    else:
+        from multi_capacity_profile import render as render_profile
+    profile_section=render_profile(record,[r for _,r in read_records()] if history is None else history)
+    report_title='MH Multi-Capacity｜當次練習報告' if record['game']=='number_comparison' else record['game_name']+'｜當次練習報告'
+    summary_section=f'<details><summary>查看所有原始指標</summary><table>{summary}</table></details>' if record['game']=='number_comparison' else f'<table>{summary}</table>'
     return f'''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(record['game_name'])} 當次報告</title><style>{STYLE}</style><main>
-<h1>{esc(record['game_name'])}｜當次練習報告</h1><p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
+<h1>{esc(report_title)}</h1><p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
 <p class="muted">紀錄編號：{esc(record['record_id'])}<br>所有時間皆為扣除暫停的有效練習時間。漏刪以提交該頁的時間標記，並非推測漏看瞬間。Pizza 為偏離狀態，不代表按錯搖桿。</p>
-<details><summary>練習設定與評分規則</summary><pre>{esc(json.dumps({'config': record['config'], 'scoring': record['scoring']}, ensure_ascii=False, indent=2))}</pre></details><table>{summary}</table>
-{question_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示持續超標或偏離。共 {len(errors)} 個事件。</p>
+<details><summary>練習設定與評分規則</summary><pre>{esc(json.dumps({'config': record['config'], 'scoring': record['scoring']}, ensure_ascii=False, indent=2))}</pre></details>{summary_section}
+{profile_section}{question_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示持續超標或偏離。共 {len(errors)} 個事件。</p>
 <svg viewBox="0 0 980 {height}" role="img" aria-label="錯誤時間軸">{''.join(timeline)}<text x="125" y="{height - 15}">0:00</text><text x="875" y="{height - 15}">{fmt_time(duration)}</text></svg>
 <h2>當局表現曲線</h2><p class="muted">每分鐘占比＝正確作答 /（正確＋漏答＋誤按／誤刪），與摘要的命中率分母不同。</p>{curves or '<p>此局沒有足夠的逐時資料。</p>'}<h2>事件明細</h2><button onclick="document.querySelectorAll('tr[data-error=&quot;0&quot;]').forEach(r=>r.hidden=!r.hidden)">切換只看錯誤</button><div class="scroll"><table><thead><tr><th>有效時間</th><th>事件</th><th>細節（含頁、列、數字或反應時間）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>本機資料</h2><p><a href="record.json">完整紀錄 JSON</a>・<a href="events.csv">事件 CSV</a>・<a href="../../../index.csv">全部遊戲匯入索引 CSV</a></p><p class="muted">Excel 匯入請以 record_id 作唯一鍵；未完成局和不同設定請分開比較。強制斷電或終止程序可能來不及保存，舊版總分不能還原逐事件時間軸。</p><details><summary>結果畫面</summary><img src="result.png" alt="結果畫面；提前結束的局可能沒有截圖"></details></main></html>'''

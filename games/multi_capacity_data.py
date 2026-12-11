@@ -4,7 +4,7 @@ from dataclasses import dataclass
 CONTACTS = (
     ('Andrews, Rita','909 Bond Street','London','168-0430','Bond Street'),
     ('Cahall, Peter','101 Wall Street','New York','232-4024','Wall Street'),
-    ('Di Pietro, Paul','525 Champs Élysés','Paris','319-2837','Champs Élysés'),
+    ('Di Pietro, Paul','525 Champs Elysés','Paris','319-2837','Champs Elysés'),
     ('Fredricks, George','800 Rodeo Drive','Los Angeles','434-5467','Rodeo Drive'),
     ('Green, Thomas','212 Chestnut Street','Philadelphia','554-9601','Chestnut Street'),
     ('Marshall, Jeffrey','757 Hirohito Avenue','Tokyo','319-2318','Hirohito Avenue'),
@@ -21,10 +21,10 @@ CONTACTS = (
 )
 CALENDAR = (
     ('Monday',('10:30 — Call Norbert.','Call Charlotte.','Go to the movies.')),
-    ('Tuesday',('10:00 — Meeting with Rita Andrews.','Call Mother; confirm evening. Postpone appointment with Kurt.','Dinner with Mother.')),
-    ('Wednesday',('9:00 — Dentist. 11:30 — Call Jeffrey Marshall.','1:00 — Visit the Sony plant.','Work out at the gym.')),
-    ('Thursday',('Call insurance company. 11:00 — Meet Thomas Green.','Comparison shopping for a PC. Call Mother.','Free.')),
-    ('Friday',("Work on Rita Andrews' suggestions. Arrange car inspection.",'2:00 — Meeting with Rachel Williams. Plan for next week.','Go swimming.')),
+    ('Tuesday',('10:00 — Meeting with Rita Andrews.','Call Mother and confirm for the evening.\nPostpone the appointment with Kurt.','Dinner with Mother.')),
+    ('Wednesday',('9:00 — Dentist\n11:30 — Call Jeffrey Marshall.','1:00 — Visit the Sony plant.','Work out at the gym.')),
+    ('Thursday',('Call the insurance company.\n11:00 — Meeting with Thomas Green.','Do comparison shopping for a PC.\nCall Mother.','')),
+    ('Friday',('Work on suggestions from Rita Andrews.\nMake an appointment for car inspection.','2:00 — Meeting with Rachel Williams.\nPlan for next week.','Go swimming.')),
 )
 
 @dataclass(frozen=True)
