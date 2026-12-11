@@ -4,7 +4,7 @@ import ast,hashlib,json,os,sys,urllib.request,urllib.error
 root=Path(__file__).resolve().parents[1]
 tree=ast.parse((root/'main.py').read_text(encoding='utf-8'))
 version=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='VERSION' for t in n.targets))
-tag=os.environ['GITHUB_REF_NAME']
+tag=version if os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch' else os.environ['GITHUB_REF_NAME']
 if tag.lower()!=version.lower():raise SystemExit('Tag must match application VERSION')
 repository=os.environ['GITHUB_REPOSITORY'];token=os.environ['GH_TOKEN']
 headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}

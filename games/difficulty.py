@@ -48,7 +48,7 @@ def choose(screen, game_title, descriptions, stick_y=None):
             screen.blit(labels[index], (card.x + 24, card.y + 13))
             screen.blit(details[index], (card.x + 24, card.y + 54))
         screen.blit(hint, hint.get_rect(center=(width // 2, height - 59)))
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
 
         for event in theme.events():

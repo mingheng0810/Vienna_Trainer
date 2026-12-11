@@ -51,6 +51,8 @@ def main():
     data['CFBundleShortVersionString']=release.lstrip('vV')
     data['CFBundleVersion']=release.lstrip('vV')
     data['LSMinimumSystemVersion']='14.0'
+    data['NSHighResolutionCapable']=True
+    data['NSPrincipalClass']='NSApplication'
     info.write_bytes(plistlib.dumps(data))
     # Re-sign after adjusting metadata. This is ad-hoc, not Apple notarization.
     subprocess.run(['codesign','--force','--deep','--sign','-',str(app)],check=True)

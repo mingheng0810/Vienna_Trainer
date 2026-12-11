@@ -1,8 +1,14 @@
-Windows 與 Intel Mac 首次以共用原始碼同步建置發布。
+v0.8.19：Mac Retina 畫質與進入遊戲穩定性修正，Windows / Intel Mac 同步更新。
 
 下載請依作業系統選擇：
-- Windows：`Vienna_Trainer_MH_v0.8.18.exe`
-- Intel Mac：`Vienna_Trainer_MH_v0.8.18_macOS_Intel.zip`，解壓後開啟 `.app`，免安裝 Python。
+- Windows：`Vienna_Trainer_MH_v0.8.19.exe`
+- Intel Mac：`Vienna_Trainer_MH_v0.8.19_macOS_Intel.zip`，解壓後開啟 `.app`，免安裝 Python。
+
+本次修正：
+- Mac 使用允許 Retina 的原生 SDL 視窗，以實際螢幕像素繪製文字、圖形與點位，並校正滑鼠座標。
+- 找正方形、Pizza、繞圈圈切換時不再全域關閉搖桿子系統。
+- 新增本機診斷紀錄及遊戲啟動錯誤保護；Mac 日誌在 `~/Library/Logs/MH Vienna Trainer/diagnostics.log`。
+- 自動測試擴大為進入遊戲、設定、遊戲畫面、結果頁及成績保存；另在 GitHub Intel Mac 主機使用真正 Cocoa 視窗測試打包後的 App。
 
 本版包含目前所有練習功能與調整：
 - 找正方形支援黑白配色、1～30 分鐘、固定與隨機慢速節奏；正方形不因答對而立即跳走。

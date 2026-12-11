@@ -1166,7 +1166,7 @@ def pause_menu(screen):
                 )
             )
 
-        pygame.display.flip()
+        theme.present()
 
         clock.tick(
             60
@@ -1438,7 +1438,7 @@ def result_screen(
             )
         )
 
-        pygame.display.flip()
+        theme.present()
 
         clock.tick(
             FPS
@@ -1491,7 +1491,7 @@ def play_game(screen):
                 question
             )
 
-            pygame.display.flip()
+            theme.present()
 
             clock.tick(
                 FPS
@@ -1545,7 +1545,7 @@ def play_game(screen):
                 question_number
             )
 
-            pygame.display.flip()
+            theme.present()
 
             clock.tick(
                 FPS

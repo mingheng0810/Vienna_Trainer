@@ -57,7 +57,8 @@ class Stats:
 class Controller:
     def __init__(self): self.joy=None; self.refresh()
     def refresh(self):
-        pygame.joystick.quit(); pygame.joystick.init()
+        self.joy=None
+        if not pygame.joystick.get_init(): pygame.joystick.init()
         if pygame.joystick.get_count()>0:
             self.joy=pygame.joystick.Joystick(0); self.joy.init()
         else: self.joy=None
@@ -103,7 +104,7 @@ def intro_screen(screen):
         for line in lines:
             t=FONT_S.render(line,True,theme.TEXT); screen.blit(t,(WIDTH//2-t.get_width()//2,y)); y+=55
         c=FONT_M.render('X = 繼續    O = 回主頁',True,theme.CYAN); screen.blit(c,(WIDTH//2-c.get_width()//2,470))
-        pygame.display.flip(); clock.tick(FPS)
+        theme.present(); clock.tick(FPS)
         for e in theme.events():
             if theme.handle_display_event(e):
                 continue
@@ -140,7 +141,7 @@ def pause_menu(screen):
             if i==selected: theme.draw.rect(screen,theme.CYAN,r,2,border_radius=9)
             t=FONT_M.render(label,True,theme.TEXT); screen.blit(t,(r.centerx-t.get_width()//2,r.centery-t.get_height()//2))
         h=FONT_S.render('上下 = 選擇    X = 確認    O = 繼續',True,theme.MUTED); screen.blit(h,(WIDTH//2-h.get_width()//2,HEIGHT//2+150))
-        pygame.display.flip(); clock.tick(60)
+        theme.present(); clock.tick(60)
         for e in theme.events():
             if theme.handle_display_event(e):
                 continue
@@ -288,7 +289,7 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
         if resume:
             continue
         draw_vigil(screen, active)
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
 
@@ -309,7 +310,7 @@ def result_screen(screen, stats, settings):
         session_record.draw_controls(screen, stats.session_log)
         if stats.session_log:
             stats.session_log.capture(screen)
-        pygame.display.flip(); clock.tick(FPS)
+        theme.present(); clock.tick(FPS)
         for e in theme.events():
             if theme.handle_display_event(e):
                 continue

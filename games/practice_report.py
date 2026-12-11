@@ -17,7 +17,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.8.18"
+APP_VERSION = "v0.8.19"
 
 
 def make_record(stats, duration, max_force, level, saved_at=None):

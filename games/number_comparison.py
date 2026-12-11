@@ -194,7 +194,7 @@ class Session:
             cells = PAGE_COUNT * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.8.18", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.8.19", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=PAGE_COUNT, targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
@@ -334,7 +334,7 @@ def draw_session(screen, session):
     screen.blit(clock_text, clock_text.get_rect(center=clock_rect.center))
     text(screen, f"第 {session.page_index + 1} / {PAGE_COUNT} 頁", (165, 88), 19, PAPER_INK)
     text(screen, f"本頁剩餘 {time_text(math.ceil(session.page_remaining()))}", (380, 88), 19, PAPER_INK)
-    text(screen, "v0.8.18・只評分刪數字", (720, 92), 15, PAPER_INK)
+    text(screen, "v0.8.19・只評分刪數字", (720, 92), 15, PAPER_INK)
     for index, (rect, caption) in enumerate(zip(TAB_RECTS, ("Comparison Task", "Calendar", "Phone book"))):
         theme.draw.rect(screen, (44, 92, 159) if session.active_tab == index else theme.NAVY, rect)
         theme.draw.rect(screen, TABLE_LINE, rect, 1)
@@ -430,7 +430,7 @@ def intro(screen):
         text(screen, "0:00 開始累計・只評分刪數字；日曆、電話簿與 Word bank 為示範", (500, 540), 17, theme.MUTED, center=True)
         button(screen, start, "開始試用")
         text(screen, "Enter 開始    Esc 返回", (500, 662), 17, theme.MUTED, center=True)
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
         for event in theme.events():
             if theme.handle_display_event(event):
@@ -455,7 +455,7 @@ def pause(screen, session):
         text(screen, "返回選單會保存為提前結束；未提交頁不列入分數。", (500, 350), 19, theme.MUTED, center=True)
         button(screen, resume, "繼續練習")
         button(screen, leave, "放棄並返回")
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
         for event in theme.events():
             if theme.handle_display_event(event):
@@ -510,7 +510,7 @@ def result_screen(screen, session):
     while True:
         draw_results(screen, session, status)
         session.session_log.capture(screen)
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
         action = None
         for event in theme.events():
@@ -568,7 +568,7 @@ def run():
                 if complete:
                     break
             draw_session(screen, session)
-            pygame.display.flip()
+            theme.present()
             clock.tick(60)
             for event in theme.events():
                 if session.advance_if_due():

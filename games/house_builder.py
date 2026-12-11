@@ -409,7 +409,7 @@ def pause_menu(screen):
             )
         )
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
 
         for e in theme.events():
@@ -552,7 +552,7 @@ def result_screen(screen, stats):
             )
         )
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
         for e in theme.events():
@@ -579,7 +579,7 @@ def play_game(screen):
 
         while True:
             draw_house_pattern(screen, question)
-            pygame.display.flip()
+            theme.present()
             clock.tick(FPS)
 
             now = time.perf_counter()
@@ -615,7 +615,7 @@ def play_game(screen):
                 q_num
             )
 
-            pygame.display.flip()
+            theme.present()
             clock.tick(FPS)
 
             for e in theme.events():

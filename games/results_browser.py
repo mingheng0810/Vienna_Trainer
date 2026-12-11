@@ -222,7 +222,7 @@ def run():
         selected = max(0, min(selected, count - 1))
         filtered, rows, tabs, buttons, metric_buttons, metric_pages = draw_screen(
             screen, records, game_filter, selected, metric_page, status)
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
         for event in theme.events():
             if theme.handle_display_event(event):

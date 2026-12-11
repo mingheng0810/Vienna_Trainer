@@ -150,8 +150,9 @@ class Controller:
         if self.gamepad is not None:
             self.gamepad.quit()
         self.gamepad = None
-        pygame.joystick.quit()
-        pygame.joystick.init()
+        self.joy = None
+        if not pygame.joystick.get_init():
+            pygame.joystick.init()
 
         if pygame.joystick.get_count() > 0:
             self.joy = pygame.joystick.Joystick(0)
@@ -487,7 +488,7 @@ def pause_menu(screen):
             (WIDTH // 2 - hint.get_width() // 2, HEIGHT // 2 + 150)
         )
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
 
         for e in theme.events():
@@ -743,7 +744,7 @@ def run_test(screen, duration, controller, level=Difficulty.STANDARD, settings=N
         )
         screen.blit(status, (35, HEIGHT - 45))
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
 
@@ -818,7 +819,7 @@ def result_screen(screen, stats, max_force, level=Difficulty.STANDARD):
         session_record.draw_controls(screen, stats.session_log, y=523, show_status=False)
         if stats.session_log:
             stats.session_log.capture(screen)
-        pygame.display.flip()
+        theme.present()
         if pending_export:
             try:
                 practice_report.export_report(record, screen)

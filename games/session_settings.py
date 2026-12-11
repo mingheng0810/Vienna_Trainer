@@ -46,7 +46,7 @@ def choose(screen, title, rows, previous=None, controller=None):
         screen.blit(label, label.get_rect(center=start.center))
         hint = small.render("↑↓ 選項目  ←→ 調整（可長按）  Enter / X 確認  Esc / O 返回", True, theme.MUTED)
         screen.blit(hint, hint.get_rect(center=(500, 653)))
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
 
         dx = dy = 0

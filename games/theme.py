@@ -90,6 +90,7 @@ _canvas = None
 _window = None
 _windowed_size = None
 _fullscreen = False
+_mac_display = None
 
 
 def default_window_size(desktop_size):
@@ -100,35 +101,69 @@ def default_window_size(desktop_size):
 
 
 def set_display(size, module=None):
-    global _windowed_size, _window, _canvas
+    global _windowed_size, _window, _canvas, _mac_display
     headless = pygame.display.get_driver() == "dummy"
     if _canvas is None:
         _windowed_size = size if headless else default_window_size(pygame.display.get_desktop_sizes()[0])
-        pygame.display.set_mode(_windowed_size, pygame.RESIZABLE if not headless else 0)
-        if not headless:
-            _window = Window.from_display_module()
-            _window.position = WINDOWPOS_CENTERED
-        _canvas = rendering.Canvas(size)
+        if sys.platform == 'darwin' and not headless:
+            from .mac_display import MacDisplay
+            _mac_display = MacDisplay(TITLE, _windowed_size)
+            _window = _mac_display.window
+            _canvas = rendering.Canvas(size, _mac_display.surface)
+        else:
+            pygame.display.set_mode(_windowed_size, pygame.RESIZABLE if not headless else 0)
+            if not headless:
+                _window = Window.from_display_module()
+                _window.position = WINDOWPOS_CENTERED
+            _canvas = rendering.Canvas(size)
     else:
         _canvas.logical_size = size
-    pygame.display.set_icon(window_icon())
-    pygame.display.set_caption(f"{TITLE} | {module}" if module else TITLE)
+    if _mac_display:
+        _window.set_icon(window_icon())
+        _window.title = f"{TITLE} | {module}" if module else TITLE
+    else:
+        pygame.display.set_icon(window_icon())
+        pygame.display.set_caption(f"{TITLE} | {module}" if module else TITLE)
     return _canvas
 
 
 def events():
     for event in pygame.event.get():
+        if _mac_display:
+            _mac_display.refresh()
+            _canvas._surface = _mac_display.surface
+            if event.type == pygame.WINDOWCLOSE:
+                event = pygame.event.Event(pygame.QUIT)
         if _canvas is not None and hasattr(event, "pos"):
             attributes = dict(event.dict)
-            attributes["pos"] = _canvas.logical_point(event.pos)
+            position = _mac_display.to_pixels(event.pos) if _mac_display else event.pos
+            attributes["pos"] = _canvas.logical_point(position)
             if hasattr(event, "rel"):
-                attributes["rel"] = tuple(value / _canvas.scale for value in event.rel)
+                relative = _mac_display.to_pixels(event.rel) if _mac_display else event.rel
+                attributes["rel"] = tuple(value / _canvas.scale for value in relative)
             event = pygame.event.Event(event.type, attributes)
         yield event
 
 
 def mouse_pos():
-    return _canvas.logical_point(pygame.mouse.get_pos())
+    point = pygame.mouse.get_pos()
+    return _canvas.logical_point(_mac_display.to_pixels(point) if _mac_display else point)
+
+
+def present():
+    if _mac_display:
+        _mac_display.present()
+    else:
+        pygame.display.flip()
+
+
+def close_display():
+    global _mac_display, _window, _canvas
+    if _mac_display:
+        _mac_display.close()
+        _mac_display = None
+        _window = None
+        _canvas = None
 
 
 def save_screen(screen, path):
@@ -149,6 +184,9 @@ def handle_display_event(event):
         _windowed_size = window.size
         window.set_fullscreen(desktop=True)
     _fullscreen = not _fullscreen
+    if _mac_display:
+        _mac_display.refresh()
+        _canvas._surface = _mac_display.surface
     return True
 
 

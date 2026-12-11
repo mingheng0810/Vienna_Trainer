@@ -1,4 +1,6 @@
 import sys
+from games import diagnostics
+diagnostics.install()
 from functools import lru_cache
 
 import pygame
@@ -9,7 +11,7 @@ from games import results_browser
 from games import number_comparison
 from games.theme import (
     ASSETS, BORDER, CHARCOAL, CYAN, DANGER, INK, MUTED, NAVY, SELECTED, TEXT,
-    draw_logo, set_display, ui_font, handle_display_event, draw, events,
+    draw_logo, set_display, ui_font, handle_display_event, draw, events, present, close_display,
 )
 
 pygame.init()
@@ -44,7 +46,7 @@ DESCRIPTIONS = (
     "查看歷史成績、測驗參數，並開啟成績與報告資料夾。",
 )
 
-VERSION = "v0.8.18"
+VERSION = "v0.8.19"
 PREVIEWS = (None, "signal", "pizza", "vigil", None, "comparison", None)
 
 selected = 1
@@ -70,7 +72,6 @@ def acquire_joystick():
             return joy
     except pygame.error:
         try:
-            pygame.joystick.quit()
             pygame.joystick.init()
 
             if pygame.joystick.get_count() > 0:
@@ -173,7 +174,7 @@ def show_splash():
     screen.blit(title, title.get_rect(center=(WIDTH // 2, 449)))
     subtitle = FONT_S.render("航空適性訓練", True, MUTED)
     screen.blit(subtitle, subtitle.get_rect(center=(WIDTH // 2, 495)))
-    pygame.display.flip()
+    present()
 
     deadline = pygame.time.get_ticks() + 950
     while pygame.time.get_ticks() < deadline:
@@ -253,7 +254,7 @@ def confirm_exit():
             (WIDTH // 2 + 65, HEIGHT // 2 + 45)
         )
 
-        pygame.display.flip()
+        present()
         clock.tick(60)
 
         for event in events():
@@ -280,7 +281,7 @@ def confirm_exit():
                     return False
 
 
-def launch_selected():
+def _launch_selected():
     if selected == 0:
         return
 
@@ -305,6 +306,26 @@ def launch_selected():
         restore_home_display()
 
 
+def launch_selected():
+    try:
+        _launch_selected()
+    except Exception as error:
+        diagnostics.record_error()
+        restore_home_display()
+        while True:
+            theme_error_title = ui_font(30, bold=True).render("無法進入此項目，主選單仍可使用", True, TEXT)
+            screen.fill(NAVY)
+            screen.blit(theme_error_title, theme_error_title.get_rect(center=(500, 230)))
+            for y, message in ((300, type(error).__name__), (350, "錯誤已保存在 diagnostics.log"), (400, "Enter / Esc 返回主選單")):
+                label = FONT_S.render(message, True, TEXT)
+                screen.blit(label, label.get_rect(center=(500, y)))
+            present()
+            clock.tick(30)
+            for event in events():
+                if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_ESCAPE)):
+                    return
+
+
 def main():
     global selected
 
@@ -316,7 +337,7 @@ def main():
 
     while True:
         draw_home()
-        pygame.display.flip()
+        present()
         clock.tick(60)
 
         now = pygame.time.get_ticks()
@@ -418,7 +439,11 @@ if __name__ == "__main__":
         if "--smoke-test" in sys.argv:
             from tools.smoke_test import run
             run()
+        elif "--ui-smoke-test" in sys.argv:
+            from tools.ui_smoke_test import run
+            run()
         else:
             main()
     finally:
+        close_display()
         pygame.quit()

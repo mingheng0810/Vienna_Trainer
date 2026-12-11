@@ -96,8 +96,9 @@ class Controller:
         self.refresh()
 
     def refresh(self):
-        pygame.joystick.quit()
-        pygame.joystick.init()
+        self.joy = None
+        if not pygame.joystick.get_init():
+            pygame.joystick.init()
         if pygame.joystick.get_count() > 0:
             self.joy = pygame.joystick.Joystick(0)
             self.joy.init()
@@ -339,7 +340,7 @@ def pause_menu(screen):
             (WIDTH // 2 - hint.get_width() // 2, HEIGHT // 2 + 150)
         )
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(60)
 
         for e in theme.events():
@@ -409,7 +410,7 @@ def intro_screen(screen):
             (WIDTH // 2 - control.get_width() // 2, 490)
         )
 
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
         for e in theme.events():
@@ -583,7 +584,7 @@ def run_session(screen, duration, settings=None):
                     log.event("false_alarm", elapsed, reason="no_active_square")
 
         draw_points(screen, points, light_background)
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
 
@@ -687,7 +688,7 @@ def result_screen(screen, stats):
         session_record.draw_controls(screen, stats.session_log)
         if stats.session_log:
             stats.session_log.capture(screen)
-        pygame.display.flip()
+        theme.present()
         clock.tick(FPS)
 
         for e in theme.events():

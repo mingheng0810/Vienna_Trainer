@@ -36,6 +36,8 @@ Windows 成績在執行檔旁 `results`；更新時請保留。Mac 成績在 `~/
 3. 建立與 `main.py` 的 `VERSION` 完全相符的新標籤（例如 `v0.8.19`）並推送。
 4. Actions 自動測試並建置兩平台，全部成功後才在同一個 Release 提供兩個下載檔與 SHA256 校驗檔。
 
-若任何平台失敗，不會正式發布半套版本。不要移動舊標籤或覆寫已發布的不同內容。手動執行workflow可只建置測試下載檔，不會發布。
+若任何平台失敗，不會正式發布半套版本。不要移動舊標籤或覆寫已發布的不同內容。手動執行workflow預設只建置測試下載檔；勾選publish才會在全部成功後自動建立版本標籤與Release。
+
+Mac Retina版本採用原生高DPI視窗與實際像素繪製。若發生問題，可在 `~/Library/Logs/MH Vienna Trainer/diagnostics.log` 找到本機診斷紀錄；診斷檔不會自動上傳。
 
 本機開發使用Python 3.12與虛擬環境：`python tools/smoke_test.py` 驗證；`python tools/build_release.py` 在目標系統建置。
