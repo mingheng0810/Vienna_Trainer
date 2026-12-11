@@ -53,14 +53,29 @@ class TaskSession:
         self.word_bank=build_word_bank(chosen,rng)
         timed_indices={i for i,q in enumerate(chosen) if q.timed_required}
         candidates=[i for i in range(1,count) if i not in timed_indices]
-        timed_indices.update(rng.sample(candidates,max(0,rng.randint(4,5)-len(timed_indices))))
-        announce=rng.randrange(10,16)
+        timed_indices.update(rng.sample(candidates,max(0,rng.randint(3,5)-len(timed_indices))))
+        announce=rng.randint(15,20)
+        announcements=[announce]
+        for i in range(1,count):
+            # Keep 50 seconds for the final timed question, even with 15 draws.
+            maximum=min(25,310-announce-20*(count-i-1))
+            announce+=rng.randint(20,maximum)
+            announcements.append(announce)
+        due_times={}
+        def assign(indices):
+            if not indices:return True
+            i=indices[0];start=((announcements[i]+34)//5)*5
+            choices=list(range(start,min(355,announcements[i]+50)+1,5));rng.shuffle(choices)
+            for due in choices:
+                if any(abs(other-due)<=2*tolerance+2 for other in due_times.values()):continue
+                due_times[i]=due
+                if assign(indices[1:]):return True
+                del due_times[i]
+            return False
+        if not assign(sorted(timed_indices,reverse=True)):raise ValueError('Timed response windows overlap')
         for i,question in enumerate(chosen):
-            if i:announce+=rng.randrange(10,16)
-            due=((announce+rng.randrange(30,46,5)+4)//5)*5 if i in timed_indices else None
-            # Leave time to remember and answer timed tasks without two timed
-            # response windows competing for the same click.
-            while due is not None and any(t.due_at is not None and abs(t.due_at-due)<=2*tolerance+2 for t in self.tasks):due+=5
+            announce=announcements[i]
+            due=due_times.get(i)
             options=list(self.word_bank)
             self.tasks.append(Task(question.id,question.category,question.prompt,question.answer,question.source,
                                    announce,due,due-tolerance if due else announce,

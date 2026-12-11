@@ -56,8 +56,8 @@ def cell_rect(row,column,right=True):
     return pygame.Rect((445 if right else 42)+column*CELL_WIDTH,ROW_TOP+row*ROW_HEIGHT,68,34)
 
 def bank_option_rect(index):
-    column,row=divmod(index,6)
-    return pygame.Rect(25+column*192,571+row*19,182,19)
+    column,row=divmod(index,4)
+    return pygame.Rect(25+column*192,571+row*27,182,25)
 
 def digital_clock(screen,seconds):
     rect=pygame.Rect(849,60,132,60);frame(screen,rect,(170,170,170))

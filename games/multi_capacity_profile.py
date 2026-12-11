@@ -97,7 +97,7 @@ def render(record,history):
             after_text=f'{after:.2f}' if finite(after) else '—'
             lines.append(f'<tr><th>{label}</th><td>{before_text}</td><td>{after_text}</td><td>{difference}</td></tr>')
         baseline_section=f'<p>單項基準：{esc(base["completed_at"])}。這是個人練習的原始差異，未套用正式壓力耐受評分公式。</p><table><tr><th>指標</th><th>單項基準</th><th>本局多工</th><th>原始差異</th></tr>{"".join(lines)}</table>'
-    table='<h2>MH 多工練習成績總表</h2><button onclick="window.print()">列印／儲存為 PDF</button><table><thead><tr><th>Test variable／指標</th><th>Raw score</th><th>個人 PR*</th><th>個人 Z*</th><th>歷史 N</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table>'
+    table='<h2>MH 多工練習成績總表</h2><p>主要成績：刪數字的速度、正確率與命中率。問答為輔助作業，另外列分，不混入刪數字分數。</p><button onclick="window.print()">列印／儲存為 PDF</button><table><thead><tr><th>Test variable／指標</th><th>Raw score</th><th>個人 PR*</th><th>個人 Z*</th><th>歷史 N</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table>'
     note='<p class="muted">* 本工具沒有正式測驗的常模、同時作業能力或壓力耐受官方換算公式，因此不提供正式 PR／Z。個人 PR 僅與同設定、已完成且早於本局的個人歷史比較，至少5局才顯示；PR用中位秩處理同分，Z=(本局−歷史平均)/樣本標準差。反應時間與誤差改以較小為佳，方向統一為越高越好。Z平均0、標準差1，並非參考圖中的官方量尺。歷史資料無變異時Z留白。</p>'
     raw_chart=profile_svg([(label,raw[key]) for key,label in (('accuracy','刪數字判斷正確率'),('hit','刪數字目標命中率'),('questions','問答正確率'),('immediate','立即問答正確率'),('timed','指定時間問答正確率'))], '本局原始表現剖面（%）')
     personal_chart=profile_svg(personal,'個人歷史 PR 剖面（不是正式常模）',True)

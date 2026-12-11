@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.4"
+APP_VERSION = "v0.9.5"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",

@@ -1,6 +1,7 @@
 """Plausible distractors and a stable, session-wide answer bank."""
 import math,re
 from .multi_capacity_data import ANSWER_POOL
+BANK_SIZE=20
 
 def hard_distractors(question):
     answer=question.answer
@@ -47,15 +48,19 @@ def hard_distractors(question):
     }
     return groups.get(answer,[])
 
-def build_word_bank(questions,rng,size=30):
+def build_word_bank(questions,rng,size=BANK_SIZE):
     values=list(dict.fromkeys(q.answer for q in questions))
-    # Keep all listed alternatives for odd-one-out questions, rather than
-    # making the answer obvious because only that object appears in the bank.
-    for q in questions:
-        if q.category=='classification':
-            values+= [a for a in hard_distractors(q) if a not in values]
+    if len(values)>size:raise ValueError('Not enough space for all correct answers')
+    # Prefer alternatives for each odd-one-out question within the smaller
+    # budget, while never dropping any correct answer.
+    for level in range(3):
+        for q in questions:
+            if q.category=='classification':
+                alternative=hard_distractors(q)[level]
+                if alternative not in values and len(values)<size:values.append(alternative)
     for level in range(4):
         for q in questions:
+            if len(values)>=size:break
             alternatives=[a for a in hard_distractors(q) if a!=q.answer]
             if len(alternatives)>level and alternatives[level] not in values:
                 values.append(alternatives[level])

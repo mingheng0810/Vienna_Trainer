@@ -33,11 +33,11 @@ class QuestionBankTests(unittest.TestCase):
             self.assertEqual(len({t.question_id for t in session.tasks}),len(session.tasks))
             self.assertEqual({t.category for t in session.tasks},{'telephone','calendar','arithmetic','sequence','classification'})
             for task in session.tasks:
-                self.assertEqual(len(task.options),30)
-                self.assertEqual(len(set(task.options)),30)
+                self.assertEqual(len(task.options),20)
+                self.assertEqual(len(set(task.options)),20)
                 self.assertEqual(task.options,session.word_bank)
                 self.assertEqual(task.options.count(task.correct_answer),1)
-                self.assertLess(task.deadline,360)
+                self.assertLessEqual(task.deadline,360)
                 if task.due_at is not None:self.assertEqual(task.due_at%5,0)
         self.assertEqual(counts,{12,13,14,15})
 

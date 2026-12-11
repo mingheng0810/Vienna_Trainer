@@ -46,17 +46,19 @@ class RandomScheduleTests(unittest.TestCase):
         orders=set();times=set()
         by_id={q.id:q for q in data.QUESTION_BANK}
         for seed in range(200):
-            s=tasks.TaskSession(random.Random(seed))
+            s=tasks.TaskSession(random.Random(seed),tolerance=(1,2,3,5)[seed%4])
             orders.add(tuple(t.question_id for t in s.tasks))
             times.add(tuple(t.announce_at for t in s.tasks))
             self.assertIsNone(s.tasks[0].due_at)
+            self.assertTrue(3<=sum(t.due_at is not None for t in s.tasks)<=5)
+            self.assertEqual(len(s.word_bank),20)
             self.assertEqual(len({t.correct_answer for t in s.tasks}),len(s.tasks))
             for t in s.tasks:
                 if by_id[t.question_id].timed_required:self.assertIsNotNone(t.due_at)
-                self.assertLess(t.deadline,360)
+                self.assertLessEqual(t.deadline,360)
                 if t.due_at:self.assertTrue(30<=t.due_at-t.announce_at<=80)
             for before,after in zip(s.tasks,s.tasks[1:]):
-                self.assertTrue(10<=after.announce_at-before.announce_at<=15)
+                self.assertTrue(20<=after.announce_at-before.announce_at<=25)
 
         self.assertEqual(len(orders),200);self.assertEqual(len(times),200)
 

@@ -12,6 +12,7 @@ from . import theme, session_record, session_settings
 from .multi_capacity_data import CONTACTS as REFERENCE_CONTACTS, CALENDAR as REFERENCE_CALENDAR, ANSWER_POOL
 from .multi_capacity_tasks import TaskSession, clock_text
 from .question_speech import SpeechPlayer
+from .answer_choices import BANK_SIZE
 
 
 PAGE_COUNT = 6
@@ -109,7 +110,7 @@ class Session:
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
              "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210",
              "session_limit_seconds":SESSION_LIMIT_SECONDS, **self.settings},
-            scoring={"version": "multi-capacity-v4", "number_comparison_separate": True,
+            scoring={"version": "multi-capacity-v5", "number_comparison_separate": True,
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
         draw_path=theme.result_path('multi_capacity_draw.json')
@@ -131,7 +132,7 @@ class Session:
         self.audio_failed = False
 
     def bank_options(self):
-        return self.quiz.word_bank if self.quiz else ANSWER_POOL[:30]
+        return self.quiz.word_bank if self.quiz else ANSWER_POOL[:BANK_SIZE]
 
     def update_questions(self, now=None):
         if not self.quiz or self.finished_seconds is not None:return
@@ -247,7 +248,7 @@ class Session:
             cells = len(self.page_results) * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.4", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.5", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=len(self.page_results), targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
@@ -354,7 +355,7 @@ def intro(screen):
         draw_preview(screen, pygame.Rect(210, 161, 580, 267))
         text(screen, "每列左右各五個數字，找出右側與左側劃線目標相同的數字。", (500, 462), 19, center=True)
         text(screen, "每頁 10 列，最多六頁；3:30 強制換頁一次；6:00 結束。", (500, 501), 19, center=True)
-        text(screen, "每局抽 12～15 題，約每 10～15 秒播題；題目文字可選。", (500, 540), 17, theme.MUTED, center=True)
+        text(screen, "刪數字為主；12～15 題輔助問答，約每 20～25 秒一題，指定時間題 3～5 題。", (500, 540), 16, theme.MUTED, center=True)
         button(screen, start, "前往練習設定")
         text(screen, "Enter 開始    Esc 返回", (500, 662), 17, theme.MUTED, center=True)
         theme.present()
@@ -402,12 +403,12 @@ def pause(screen, session):
 def draw_results(screen, session, status):
     record = session.make_record()
     theme.draw_menu_background(screen)
-    text(screen, "Multi-Capacity｜本局成績", (500, 108), 34, center=True, bold=True)
+    text(screen, "刪數字｜主要成績", (500, 108), 34, center=True, bold=True)
     text(screen, f"總時間 {time_text(record['duration_seconds'])}    命中率 {record['hit_rate_percent']:.2f}%", (500, 166), 25, theme.CYAN, center=True)
     text(screen, f"正確劃除 {record['correct']}    誤刪 {record['wrong']}    漏刪 {record['missed']}", (500, 211), 22, center=True)
     if session.quiz:
         metric=session.quiz.metrics()
-        text(screen,f"問答：正確 {metric['question_correct']}　答錯 {metric['question_wrong']}　漏答 {metric['question_missed']}",(500,246),19,theme.CYAN,center=True)
+        text(screen,f"輔助問答（另計）：正確 {metric['question_correct']}　答錯 {metric['question_wrong']}　漏答 {metric['question_missed']}",(500,246),17,theme.MUTED,center=True)
         text(screen,f"提早作答 {metric['question_early_attempts']} 次；尚未出題 {metric['questions_not_presented']} 題（不列入分數）",(500,530),16,theme.MUTED,center=True)
     else:
         text(screen,"刪數字單項模式；每頁 50 個判斷，六頁共 300 個。",(500,251),17,theme.MUTED,center=True)

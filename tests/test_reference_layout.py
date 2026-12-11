@@ -49,11 +49,11 @@ class ReferenceLayoutTests(unittest.TestCase):
     def test_bank_is_below_grid_and_controls_are_on_right(self):
         self.assertGreater(view.BANK_RECT.top,view.NEXT_BUTTON.bottom)
         self.assertGreater(view.PHONE_BUTTON.left,view.cell_rect(0,4).right)
-        for index in range(30):self.assertTrue(view.BANK_RECT.contains(view.bank_option_rect(index)))
+        for index in range(20):self.assertTrue(view.BANK_RECT.contains(view.bank_option_rect(index)))
 
     def test_same_session_bank_and_close_distractors(self):
         bank=numbers.Session(random.Random(20)).bank_options()
-        self.assertEqual(len(set(bank)),30)
+        self.assertEqual(len(set(bank)),20)
         q=data.QUESTION_BANK[9]
         similar=choices.hard_distractors(q)
         self.assertIn('692-8174',similar)
