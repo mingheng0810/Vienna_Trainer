@@ -1,0 +1,14 @@
+.venv*/
+build/
+dist/
+results/
+results_backup/
+__pycache__/
+*.pyc
+.DS_Store
+Vienna_Trainer_release.spec
+games 2/
+games/*.py.txt
+core/
+MAC_WINDOWS_BUILD.txt
+RESULTS_README.txt

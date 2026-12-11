@@ -1,0 +1,84 @@
+name: Build and release Windows + Intel Mac
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*', 'V*']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows
+            artifact: 'dist/*.exe'
+          - os: macos-15-intel
+            platform: macOS-Intel
+            artifact: 'dist/*_macOS_Intel.zip'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install build dependencies
+        run: python -m pip install pygame==2.6.1 pyinstaller==6.22.3
+      - name: Test game logic, assets and drawing
+        run: python tools/smoke_test.py
+      - name: Build from shared source and version
+        run: python tools/build_release.py
+      - name: Verify Intel bundle and Sonoma compatibility metadata
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for app in dist/*.app; do
+            python tools/check_macos_bundle.py "$app"
+            "$app/Contents/MacOS/$(basename "$app" .app)" --smoke-test --smoke-test-output "$RUNNER_TEMP/smoke-mac.json"
+          done
+          python -c "import json,os,pathlib; assert json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'smoke-mac.json').read_text())['ok']"
+      - name: Verify packaged Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -LiteralPath dist -Filter '*.exe' | Select-Object -First 1).FullName
+          $marker = Join-Path $env:RUNNER_TEMP 'smoke-windows.json'
+          $process = Start-Process -FilePath $exe -ArgumentList @('--smoke-test', '--smoke-test-output', ('"' + $marker + '"')) -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $marker)) { throw 'Packaged app smoke test failed' }
+          if (!(Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json).ok) { throw 'Packaged app returned failure' }
+      - name: Upload package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vienna-Trainer-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish complete Windows and Intel Mac release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/publish_release.py
