@@ -85,6 +85,12 @@ jobs:
           path: ${{ matrix.artifact }}
           if-no-files-found: error
           retention-days: 14
+      - name: Show isolated CI diagnostics on failure
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          path="$HOME/Library/Logs/MH Vienna Trainer/diagnostics.log"
+          if [ -f "$path" ]; then tail -n 160 "$path"; fi
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish)
