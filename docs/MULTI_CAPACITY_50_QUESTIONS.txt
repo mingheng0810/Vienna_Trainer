@@ -43,7 +43,7 @@ Answer: 988-7658
 Source: Telephone book: Moore, Paula / Phone
 
 q09 [telephone]
-What is Karen Newman's telephone number?
+What is Karen Newman's phone number?
 Answer: 833-4852
 Source: Telephone book: Newman, Karen / Phone
 
@@ -53,7 +53,7 @@ Answer: 692-8173
 Source: Telephone book: Norton, Robert / Phone
 
 q11 [telephone]
-What is Jennifer Olinger's telephone number?
+What is Jennifer Olinger's phone number?
 Answer: 231-2435
 Source: Telephone book: Olinger, Jennifer / Phone
 
@@ -83,7 +83,7 @@ Answer: 745-4632
 Source: Telephone book: Wolff, Sharon / Phone
 
 q17 [telephone]
-Which street does Thomas Green live on?
+Which street does Thomas Green live at?
 Answer: Chestnut Street
 Source: Telephone book: Green, Thomas
 
@@ -103,7 +103,7 @@ Answer: Dublin
 Source: Telephone book: Smith, John
 
 q21 [calendar]
-What time do you have to call Norbert on Monday?
+What time do you have to call Norbert?
 Answer: 10:30 AM
 Source: Calendar: Monday AM
 
@@ -133,7 +133,7 @@ Answer: Mother
 Source: Calendar: Tuesday Evening
 
 q27 [calendar]
-Where do you have to be on Wednesday at nine o'clock?
+Where do you have to be on Wednesday at 9 o’clock?
 Answer: Dentist
 Source: Calendar: Wednesday AM
 
@@ -158,12 +158,12 @@ Answer: Thomas Green
 Source: Calendar: Thursday AM
 
 q32 [calendar]
-When do you have a free evening?
+When will you have free?
 Answer: Thursday evening
 Source: Calendar: Thursday Evening
 
 q33 [calendar]
-What time will you meet Rachel Williams on Friday?
+What time will you have your meeting with Rachael Williams on Friday?
 Answer: 2:00 PM
 Source: Calendar: Friday PM
 
@@ -173,17 +173,17 @@ Answer: Swimming
 Source: Calendar: Friday Evening
 
 q35 [arithmetic]
-What is three multiplied by six?
+What is 3x6?
 Answer: 18
 Source: 3 × 6
 
 q36 [arithmetic]
-What is six multiplied by seven, then divided by two?
+Enter the result of (6x7)/2.
 Answer: 21
 Source: (6 × 7) ÷ 2
 
 q37 [arithmetic]
-What is four multiplied by two?
+Enter the result of 4x2.
 Answer: 8
 Source: 4 × 2
 
@@ -193,7 +193,7 @@ Answer: 1220
 Source: 900 + 300 + 20
 
 q39 [arithmetic]
-What is nine hundred plus three hundred plus thirty?
+900+300+30=?
 Answer: 1230
 Source: 900 + 300 + 30
 
@@ -223,7 +223,7 @@ Answer: 220
 Source: 200 + 50 − 30
 
 q45 [sequence]
-Continue the sequence: two, four, six, eight.
+Continue the sequence of 2 4 6 8.
 Answer: 10
 Source: 2, 4, 6, 8 → +2
 
@@ -238,7 +238,7 @@ Answer: 25
 Source: 5, 10, 15, 20 → +5
 
 q48 [classification]
-Radio, television, cassette player, typewriter. Which one is different from the others?
+Radio, Television, Cassette player, Typewriter, which one is different from the others?
 Answer: Typewriter
 Source: The other three are audio or audiovisual playback devices.
 

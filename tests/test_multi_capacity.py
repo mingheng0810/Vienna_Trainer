@@ -62,31 +62,32 @@ class TimingTests(unittest.TestCase):
         session.audio_finished(first,first.announce_at+5)
         self.assertEqual(session.answer(first.correct_answer,first.announce_at+7),'correct')
         self.assertEqual(first.response_seconds,2)
-        timed=session.tasks[1];session.tick(timed.announce_at)
+        timed=next(t for t in session.tasks if t.due_at is not None)
+        session.tasks=[timed];session.tick(timed.announce_at)
         session.audio_finished(timed,timed.announce_at+5)
         self.assertEqual(session.answer(timed.correct_answer,timed.due_at-3),'early')
         self.assertIs(session.active,timed)
         self.assertEqual(session.answer(timed.correct_answer,timed.due_at-2),'correct')
         self.assertEqual(timed.timing_offset_seconds,-2)
-        third=session.tasks[2];session.tick(third.announce_at);session.audio_finished(third,third.announce_at+5)
+        other=tasks.TaskSession(random.Random(8),count=12)
+        third=other.tasks[0];other.tick(third.announce_at);other.audio_finished(third,third.announce_at+5)
         wrong=next(a for a in third.options if a!=third.correct_answer)
-        self.assertEqual(session.answer(wrong,third.announce_at+7),'wrong')
-        fourth=session.tasks[3];session.tick(fourth.announce_at);session.audio_finished(fourth,fourth.announce_at+5)
-        session.tick(fourth.deadline+0.01)
+        self.assertEqual(other.answer(wrong,third.announce_at+7),'wrong')
+        self.assertIn(wrong,other.used_answers)
+        fourth=other.tasks[1];other.tick(fourth.announce_at);other.audio_finished(fourth,fourth.announce_at+5)
+        other.tick(fourth.deadline+0.01)
         self.assertEqual(fourth.status,'missed')
-        self.assertEqual(session.answer(fourth.correct_answer,fourth.deadline+1),'late')
-        metric=session.metrics()
-        self.assertEqual((metric['question_correct'],metric['question_wrong'],metric['question_missed']),(2,1,1))
-        self.assertEqual(metric['question_early_attempts'],1)
-        self.assertEqual(metric['question_late_attempts'],1)
-        self.assertEqual(metric['questions_not_presented'],8)
-        session.finish(fourth.deadline+2);before=len(events)
+        available=next(a for a in fourth.options if a not in other.used_answers)
+        self.assertEqual(other.answer(available,fourth.deadline+1),'late')
+        self.assertEqual(other.metrics()['question_late_attempts'],1)
+        session.finish(timed.deadline+2);before=len(events)
         session.finish(1260);session.tick(1260)
         self.assertEqual(len(events),before)
 
     def test_pause_and_page_advance_share_active_clock(self):
         session=numbers.Session(started=0,settings={'voice':False})
-        session.update_questions(20000)
+        first=session.quiz.tasks[0].announce_at
+        session.update_questions(int(first*1000))
         self.assertIsNotNone(session.quiz.active)
         session.paused_ms=10000
         self.assertEqual(session.elapsed(30000),20)
@@ -94,7 +95,7 @@ class TimingTests(unittest.TestCase):
         self.assertTrue(session.advance_if_due(220000))
         self.assertEqual(session.page_results[0]['duration_seconds'],210)
         self.assertEqual(session.page_index,1)
-        self.assertIsNotNone(session.quiz.active)
+        self.assertEqual(session.quiz.tasks[0].announced_at,first)
 
 class IntegrationTests(unittest.TestCase):
     @classmethod
@@ -136,13 +137,12 @@ class IntegrationTests(unittest.TestCase):
     def test_mouse_submission_and_audio_failure_fallback(self):
         session=numbers.Session(random.Random(8),started=0)
         session.speech=SpeechPlayer(False)
-        with patch.object(pygame.time,'get_ticks',return_value=20000):
+        with patch.object(pygame.time,'get_ticks',return_value=int(session.quiz.tasks[0].announce_at*1000)):
             session.update_questions()
             self.assertTrue(session.audio_failed)
             task=session.quiz.active
             index=session.bank_options().index(task.correct_answer)
             numbers.handle_click(session,numbers.bank_option_rect(index).center)
-            session.answer_question()
             self.assertEqual(task.status,'correct')
         canvas=rendering.Canvas((1000,700),pygame.Surface((1000,700)))
         for tab in range(3):

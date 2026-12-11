@@ -31,7 +31,7 @@ class Task:
     late_attempts: int=0
 
 class TaskSession:
-    def __init__(self,rng=None,count=None,tolerance=2,emit=None):
+    def __init__(self,rng=None,count=None,tolerance=2,emit=None,previous_first=None):
         rng=rng or random.Random()
         count=count or rng.randint(12,15)
         if count not in range(12,16):raise ValueError('Question count must be 12 to 15.')
@@ -42,20 +42,29 @@ class TaskSession:
         self.last_expired=None
         self.tasks=[]
         self.feedback=''
+        self.used_answers=set()
         chosen=[]
         for category,n in (('telephone',3),('calendar',3),('arithmetic',3),('sequence',1),('classification',1)):
             chosen+=rng.sample([q for q in QUESTION_BANK if q.category==category],n)
         chosen+=rng.sample([q for q in QUESTION_BANK if q not in chosen],count-len(chosen))
         rng.shuffle(chosen)
+        # Avoid repeating the first spoken question across consecutive launches.
+        first=next(i for i,q in enumerate(chosen) if not q.timed_required and q.id!=previous_first)
+        chosen[0],chosen[first]=chosen[first],chosen[0]
         self.word_bank=build_word_bank(chosen,rng)
+        timed_indices={i for i,q in enumerate(chosen) if q.timed_required}
+        candidates=[i for i in range(1,count) if i not in timed_indices]
+        timed_indices.update(rng.sample(candidates,max(0,rng.randint(4,5)-len(timed_indices))))
+        announce=rng.randrange(15,36,5)
         for i,question in enumerate(chosen):
-            # All presentations fit inside the original 6 × 3:30 session.
-            announce=round((20+i*(1170/count))/5)*5
-            due=announce+30 if i%3==1 else None
+            # At least 65 seconds between prompts; even 15 questions finish
+            # before 21 minutes. Each immediate answer gets 20s after speech.
+            if i:announce+=rng.randrange(65,81,5)
+            due=announce+rng.randrange(30,46,5) if i in timed_indices else None
             options=list(self.word_bank)
             self.tasks.append(Task(question.id,question.category,question.prompt,question.answer,question.source,
                                    announce,due,due-tolerance if due else announce,
-                                   due+tolerance if due else announce+35,options))
+                                   due+tolerance if due else announce+50,options))
 
     def tick(self,now):
         announced=[]
@@ -89,6 +98,9 @@ class TaskSession:
 
     def answer(self,value,now):
         self.tick(now)
+        if value in self.used_answers:
+            self.feedback='This answer is already locked for this session.'
+            return 'locked'
         task=self.active
         if task is None:
             if self.last_expired:
@@ -107,6 +119,7 @@ class TaskSession:
             self.feedback='Not yet. Answer at the requested time.'
             return 'early'
         task.selected_answer=value;task.answered_at=now
+        self.used_answers.add(value)
         task.status='correct' if value==task.correct_answer else 'wrong'
         if task.due_at is not None:task.timing_offset_seconds=round(now-task.due_at,4)
         else:task.response_seconds=round(now-(task.audio_finished_at if task.audio_finished_at is not None else task.announced_at),4)

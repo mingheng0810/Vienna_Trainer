@@ -89,6 +89,7 @@ def score_page(rows):
 
 class Session:
     def __init__(self, rng=None, started=None, settings=None):
+        remember_draw=rng is None
         rng = rng or random.Random()
         self.settings = {**DEFAULT_SETTINGS, **(settings or {})}
         self.pages = generate_pages(rng)
@@ -103,15 +104,26 @@ class Session:
         self.active_tab = 0
         self.selected_word = None
         self.answered_words = set()
-        self.last_bank_click = None
         self.session_log = session_record.SessionLog("number_comparison",
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
              "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210", **self.settings},
-            scoring={"version": "multi-capacity-v2", "number_comparison_separate": True,
+            scoring={"version": "multi-capacity-v3", "number_comparison_separate": True,
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
+        draw_path=theme.result_path('multi_capacity_draw.json')
+        previous_first=None
+        if remember_draw:
+            try:previous_first=json.loads(draw_path.read_text(encoding='utf-8')).get('first_question')
+            except (OSError,ValueError,AttributeError):pass
         self.quiz = TaskSession(rng, count=self.settings['question_count'] or None,
-                               tolerance=self.settings['timing_tolerance'],emit=self.session_log.event) if self.settings['multi_task'] else None
+                               tolerance=self.settings['timing_tolerance'],emit=self.session_log.event,
+                               previous_first=previous_first) if self.settings['multi_task'] else None
+        if self.quiz:self.answered_words=self.quiz.used_answers
+        if remember_draw and self.quiz:
+            try:
+                draw_path.parent.mkdir(parents=True,exist_ok=True)
+                draw_path.write_text(json.dumps({'first_question':self.quiz.tasks[0].question_id}),encoding='utf-8')
+            except OSError:pass
         self.presentation_task = None
         self.speech = None
         self.audio_failed = False
@@ -227,7 +239,7 @@ class Session:
             cells = PAGE_COUNT * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.2", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.3", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=PAGE_COUNT, targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),

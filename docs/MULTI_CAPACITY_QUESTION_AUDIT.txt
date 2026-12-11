@@ -1,0 +1,60 @@
+MH Multi-Capacity question audit — 2026-12-11
+
+Reference sheet: 16 original questions are included in the 50-question bank. Each run still randomly draws 12–15, not all 16. Original clock targets 1:20, 2:50 and 4:25 are replaced with randomized session clock targets.
+Rachael Williams in reference question 12 is the Rachel Williams contact in the supplied telephone book/calendar. The reference wording is preserved.
+
+Original sheet mapping:
+01: q35 | What is 3x6? | Answer: 18 | Clock required: False
+02: q10 | What is Robert Norton's telephone number? | Answer: 692-8173 | Clock required: False
+03: q36 | Enter the result of (6x7)/2. | Answer: 21 | Clock required: True
+04: q27 | Where do you have to be on Wednesday at 9 o’clock? | Answer: Dentist | Clock required: False
+05: q37 | Enter the result of 4x2. | Answer: 8 | Clock required: True
+06: q17 | Which street does Thomas Green live at? | Answer: Chestnut Street | Clock required: False
+07: q18 | Which city does George Fredricks live in? | Answer: Los Angeles | Clock required: False
+08: q11 | What is Jennifer Olinger's phone number? | Answer: 231-2435 | Clock required: False
+09: q09 | What is Karen Newman's phone number? | Answer: 833-4852 | Clock required: False
+10: q39 | 900+300+30=? | Answer: 1230 | Clock required: False
+11: q21 | What time do you have to call Norbert? | Answer: 10:30 AM | Clock required: False
+12: q33 | What time will you have your meeting with Rachael Williams on Friday? | Answer: 2:00 PM | Clock required: False
+13: q45 | Continue the sequence of 2 4 6 8. | Answer: 10 | Clock required: True
+14: q32 | When will you have free? | Answer: Thursday evening | Clock required: False
+15: q34 | What are you going to do on Friday evening? | Answer: Swimming | Clock required: False
+16: q48 | Radio, Television, Cassette player, Typewriter, which one is different from the others? | Answer: Typewriter | Clock required: False
+
+Audit of the other 34 questions:
+q01: What is Rita Andrews's telephone number? | Answer: 168-0430 | Verified against: Telephone book: Andrews, Rita / Phone
+q02: What is Peter Cahall's telephone number? | Answer: 232-4024 | Verified against: Telephone book: Cahall, Peter / Phone
+q03: What is Paul Di Pietro's telephone number? | Answer: 319-2837 | Verified against: Telephone book: Di Pietro, Paul / Phone
+q04: What is George Fredricks's telephone number? | Answer: 434-5467 | Verified against: Telephone book: Fredricks, George / Phone
+q05: What is Thomas Green's telephone number? | Answer: 554-9601 | Verified against: Telephone book: Green, Thomas / Phone
+q06: What is Jeffrey Marshall's telephone number? | Answer: 319-2318 | Verified against: Telephone book: Marshall, Jeffrey / Phone
+q07: What is Janet McCann's telephone number? | Answer: 798-7654 | Verified against: Telephone book: McCann, Janet / Phone
+q08: What is Paula Moore's telephone number? | Answer: 988-7658 | Verified against: Telephone book: Moore, Paula / Phone
+q12: What is Bernice Patrick's telephone number? | Answer: 988-3548 | Verified against: Telephone book: Patrick, Bernice / Phone
+q13: What is John Smith's telephone number? | Answer: 437-2866 | Verified against: Telephone book: Smith, John / Phone
+q14: What is William Stone's telephone number? | Answer: 532-4024 | Verified against: Telephone book: Stone, William / Phone
+q15: What is Rachel Williams's telephone number? | Answer: 692-1990 | Verified against: Telephone book: Williams, Rachel / Phone
+q16: What is Sharon Wolff's telephone number? | Answer: 745-4632 | Verified against: Telephone book: Wolff, Sharon / Phone
+q19: Which street does Peter Cahall live on? | Answer: Wall Street | Verified against: Telephone book: Cahall, Peter
+q20: Which city does John Smith live in? | Answer: Dublin | Verified against: Telephone book: Smith, John
+q22: Whom do you have to call on Monday afternoon? | Answer: Charlotte | Verified against: Calendar: Monday PM
+q23: What are you going to do on Monday evening? | Answer: Movies | Verified against: Calendar: Monday Evening
+q24: Whom will you meet on Tuesday morning? | Answer: Rita Andrews | Verified against: Calendar: Tuesday AM
+q25: What time is your meeting with Rita Andrews on Tuesday? | Answer: 10:00 AM | Verified against: Calendar: Tuesday AM
+q26: With whom are you having dinner on Tuesday evening? | Answer: Mother | Verified against: Calendar: Tuesday Evening
+q28: Whom do you have to call on Wednesday at eleven thirty? | Answer: Jeffrey Marshall | Verified against: Calendar: Wednesday AM
+q29: Which plant are you visiting on Wednesday afternoon? | Answer: Sony | Verified against: Calendar: Wednesday PM
+q30: Where will you work out on Wednesday evening? | Answer: Gym | Verified against: Calendar: Wednesday Evening
+q31: Whom will you meet on Thursday at eleven o'clock? | Answer: Thomas Green | Verified against: Calendar: Thursday AM
+q38: What is nine hundred plus three hundred plus twenty? | Answer: 1220 | Verified against: 900 + 300 + 20
+q40: What is one hundred twenty minus forty plus fifteen? | Answer: 95 | Verified against: 120 − 40 + 15
+q41: What is eighty plus forty, with the result divided by three? | Answer: 40 | Verified against: (80 + 40) ÷ 3
+q42: What is fifteen multiplied by four? | Answer: 60 | Verified against: 15 × 4
+q43: What is one hundred forty-four divided by twelve? | Answer: 12 | Verified against: 144 ÷ 12
+q44: What is two hundred plus fifty minus thirty? | Answer: 220 | Verified against: 200 + 50 − 30
+q46: Continue the sequence: three, six, nine, twelve. | Answer: 15 | Verified against: 3, 6, 9, 12 → +3
+q47: Continue the sequence: five, ten, fifteen, twenty. | Answer: 25 | Verified against: 5, 10, 15, 20 → +5
+q49: Apple, banana, orange, carrot. Which one is different from the others? | Answer: Carrot | Verified against: The other three are fruits in everyday food classification.
+q50: Aeroplane, helicopter, glider, ship. Which one is different from the others? | Answer: Ship | Verified against: The other three are aircraft.
+
+Review: all telephone answers match the supplied contact field; calendar answers match the stated day/time; arithmetic uses at most three operands and explicit grouping; sequences use a constant step; odd-one-out questions use everyday categories. No unsupported appointment times or addresses were introduced.

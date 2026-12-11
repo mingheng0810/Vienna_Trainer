@@ -49,7 +49,8 @@ def run():
             assert state=='finished' and not stats.session_log.error
             exit_after_drawing(lambda:pizza.result_screen(screen,stats,force))
             from games.question_speech import SpeechPlayer
-            session=numbers.Session(started=pygame.time.get_ticks()-20000,settings={'show_text':True})
+            session=numbers.Session(settings={'show_text':True})
+            session.started=pygame.time.get_ticks()-int(session.quiz.tasks[0].announce_at*1000)
             session.speech=SpeechPlayer(True)
             session.update_questions()
             assert session.quiz.active is not None and not session.audio_failed

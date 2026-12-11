@@ -27,13 +27,13 @@ def text(screen,value,position,size=17,color=INK,bold=False,center=False):
     label=theme.ui_font(size,bold).render(str(value),True,color)
     screen.blit(label,label.get_rect(center=position) if center else position)
 
-def wrap(value,width,size):
+def wrap(value,width,size,bold=False):
     lines=[]
     for paragraph in value.split('\n'):
         line=''
         for word in paragraph.split():
             candidate=(line+' '+word).strip()
-            if line and theme.ui_font(size).render(candidate,True,INK).get_width()>width:
+            if line and theme.ui_font(size,bold).render(candidate,True,INK).get_width()>width:
                 lines.append(line);line=word
             else:line=candidate
         lines.append(line)
@@ -50,7 +50,7 @@ def button(screen,rect,label,size=17):
     frame(screen,rect)
     inner=rect.inflate(-7,-7)
     theme.draw.rect(screen,(174,174,174),inner,1)
-    text(screen,label,rect.center,size,(25,25,25),center=True)
+    text(screen,label,rect.center,size,(25,25,25),bold=True,center=True)
 
 def cell_rect(row,column,right=True):
     return pygame.Rect((445 if right else 42)+column*CELL_WIDTH,ROW_TOP+row*ROW_HEIGHT,68,34)
@@ -91,12 +91,13 @@ def draw_grid(screen,session):
 
 def draw_bank(screen,session):
     frame(screen,BANK_RECT,BANK)
-    text(screen,'Word bank · click + Enter / double-click to answer · R replay',(27,550),12,INK)
+    text(screen,'Word bank · one click submits and locks the answer · R replay',(27,550),12,INK)
     for index,value in enumerate(session.bank_options()):
         rect=bank_option_rect(index)
         size=15
         while size>10 and theme.ui_font(size,True).render(value,True,INK).get_width()>rect.width-4:size-=1
-        text(screen,value,rect.center,size,INK,bold=True,center=True)
+        locked=value in session.answered_words
+        text(screen,value,rect.center,size,(115,115,115) if locked else INK,bold=True,center=True)
         if session.selected_word==index or value in session.answered_words:
             theme.draw.line(screen,(105,105,105),(rect.x+3,rect.bottom-1),(rect.right-3,rect.bottom-1),2)
 
@@ -127,17 +128,17 @@ def draw_popup(screen,kind):
             theme.draw.line(screen,(185,185,185),(108,y+23),(800,y+23))
             for x,width,value in zip(xs,widths,contact[:4]):
                 size=15
-                while size>11 and theme.ui_font(size).render(value,True,INK).get_width()>width-4:size-=1
-                text(screen,value,(x,y),size,(30,30,30))
+                while size>11 and theme.ui_font(size,True).render(value,True,INK).get_width()>width-4:size-=1
+                text(screen,value,(x,y),size,(30,30,30),bold=True)
     else:
         y=125
         for day,entries in CALENDAR:
             theme.draw.line(screen,(30,30,30),(108,y),(800,y),2)
             text(screen,day,(108,y+6),17,(0,0,0),bold=True)
             for period,entry in zip(('AM','PM','Evening'),entries):
-                lines=wrap(entry,468,14)
+                lines=wrap(entry,468,14,bold=True)
                 text(screen,period,(258,y+5),14,(0,0,0),bold=True)
-                for i,line in enumerate(lines):text(screen,line,(324,y+5+i*17),14,(0,0,0))
+                for i,line in enumerate(lines):text(screen,line,(324,y+5+i*17),14,(0,0,0),bold=True)
                 y+=max(23,len(lines)*17+5)
             y+=3
     button(screen,CLOSE_BUTTON,'Close')
@@ -161,19 +162,17 @@ def draw_session(screen,session):
 
 def handle_click(session,position):
     if PAUSE_BUTTON.collidepoint(position) or EXIT_BUTTON.collidepoint(position):return 'pause'
-    if CALENDAR_BUTTON.collidepoint(position):session.active_tab=1;return None
-    if PHONE_BUTTON.collidepoint(position):session.active_tab=2;return None
+    if CALENDAR_BUTTON.collidepoint(position):session.active_tab=0 if session.active_tab==1 else 1;return None
+    if PHONE_BUTTON.collidepoint(position):session.active_tab=0 if session.active_tab==2 else 2;return None
     if session.active_tab:
         if CLOSE_BUTTON.collidepoint(position):session.active_tab=0
         return None
     if NEXT_BUTTON.collidepoint(position):return 'submit'
     for i in range(len(session.bank_options())):
         if bank_option_rect(i).collidepoint(position):
-            now=pygame.time.get_ticks()
-            previous=session.last_bank_click
+            session.update_questions()
             session.selected_word=i
-            session.last_bank_click=(i,now)
-            if previous and previous[0]==i and 0<=now-previous[1]<=350:session.answer_question()
+            session.answer_question()
             return None
     for row in range(10):
         for column in range(5):

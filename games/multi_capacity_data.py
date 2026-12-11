@@ -1,5 +1,5 @@
 """Reference tables transcribed from the user's supplied training examples."""
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 
 CONTACTS = (
     ('Andrews, Rita','909 Bond Street','London','168-0430','Bond Street'),
@@ -35,6 +35,9 @@ class Question:
     answer: str
     source: str
     operands: tuple = ()
+    reference_number: int|None = None
+    timed_required: bool = False
+    spoken_prompt: str|None = None
 
 def full_name(contact):
     last,first=contact[0].split(', ')
@@ -98,5 +101,29 @@ def make_bank():
     assert len(questions)==50
     return tuple(questions)
 
-QUESTION_BANK=make_bank()
+# Preserve the supplied 16-question sheet, including its original wording.
+# Its three clock conditions receive a new clock time in each session.
+REFERENCE_SPECS=(
+    ('q35','What is 3x6?','What is three times six?',False),
+    ('q10',"What is Robert Norton's telephone number?",None,False),
+    ('q36','Enter the result of (6x7)/2.','Enter the result of six times seven divided by two.',True),
+    ('q27',"Where do you have to be on Wednesday at 9 o’clock?","Where do you have to be on Wednesday at nine o'clock?",False),
+    ('q37','Enter the result of 4x2.','Enter the result of four times two.',True),
+    ('q17','Which street does Thomas Green live at?',None,False),
+    ('q18','Which city does George Fredricks live in?',None,False),
+    ('q11',"What is Jennifer Olinger's phone number?",None,False),
+    ('q09',"What is Karen Newman's phone number?",None,False),
+    ('q39','900+300+30=?','Nine hundred plus three hundred plus thirty equals what?',False),
+    ('q21','What time do you have to call Norbert?',None,False),
+    ('q33','What time will you have your meeting with Rachael Williams on Friday?',None,False),
+    ('q45','Continue the sequence of 2 4 6 8.','Continue the sequence of two, four, six, eight.',True),
+    ('q32','When will you have free?',None,False),
+    ('q34','What are you going to do on Friday evening?',None,False),
+    ('q48','Radio, Television, Cassette player, Typewriter, which one is different from the others?',None,False),
+)
+_reference={qid:(i,prompt,spoken,timed) for i,(qid,prompt,spoken,timed) in enumerate(REFERENCE_SPECS,1)}
+QUESTION_BANK=tuple(replace(q,reference_number=_reference[q.id][0],prompt=_reference[q.id][1],
+                            spoken_prompt=_reference[q.id][2],timed_required=_reference[q.id][3])
+                    if q.id in _reference else q for q in make_bank())
+REFERENCE_QUESTIONS=tuple(next(q for q in QUESTION_BANK if q.id==spec[0]) for spec in REFERENCE_SPECS)
 ANSWER_POOL=tuple(dict.fromkeys(q.answer for q in QUESTION_BANK))
