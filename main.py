@@ -48,7 +48,7 @@ DESCRIPTIONS = (
     "查看歷史成績、測驗參數，並開啟成績與報告資料夾。",
 )
 
-VERSION = "v0.9.3"
+VERSION = "v0.9.4"
 PREVIEWS = (None, "signal", "pizza", "vigil", None, "comparison", None)
 
 selected = 1

@@ -53,8 +53,8 @@ class SpeechPlayer:
 
     def start(self,task):
         self.stop()
-        self.task=task
         if not self.enabled or self.channel is None:return False
+        self.task=task
         try:
             self.channel.play(complete_prompt(task.question_id,task.due_at))
             return True

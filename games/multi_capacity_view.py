@@ -102,7 +102,7 @@ def draw_bank(screen,session):
             theme.draw.line(screen,(105,105,105),(rect.x+3,rect.bottom-1),(rect.right-3,rect.bottom-1),2)
 
 def draw_prompt(screen,session):
-    task=session.quiz.active if session.quiz else None
+    task=session.quiz.response_task(session.elapsed()) if session.quiz else None
     visible=session.settings['show_text'] or not session.settings['voice'] or session.audio_failed
     if task and visible:
         value=(f'At {clock_text(task.due_at)}: ' if task.due_at is not None else '')+task.prompt
@@ -153,7 +153,7 @@ def draw_session(screen,session):
     for rect,label in ((PAUSE_BUTTON,'Pause'),(EXIT_BUTTON,'Exit')):text(screen,label,rect.center,16,theme.TEXT,center=True)
     draw_grid(screen,session);draw_bank(screen,session);draw_prompt(screen,session)
     digital_clock(screen,session.elapsed())
-    text(screen,f'Page {session.page_index+1} / 6',(915,135),15,INK,center=True)
+    text(screen,f'Page {session.page_index+1} / 6 · 6:00',(915,135),12,INK,center=True)
     if session.quiz:text(screen,f'Questions {session.quiz.metrics()["questions_presented"]} / {len(session.quiz.tasks)}',(915,155),12,INK,center=True)
     button(screen,CALENDAR_BUTTON,'Calendar')
     button(screen,PHONE_BUTTON,'Teleph. book')
@@ -170,9 +170,7 @@ def handle_click(session,position):
     if NEXT_BUTTON.collidepoint(position):return 'submit'
     for i in range(len(session.bank_options())):
         if bank_option_rect(i).collidepoint(position):
-            session.update_questions()
-            session.selected_word=i
-            session.answer_question()
+            session.answer_question(i)
             return None
     for row in range(10):
         for column in range(5):

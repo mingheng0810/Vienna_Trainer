@@ -82,7 +82,7 @@ def render(record,history):
         z_text=f'{z:+.2f}' if z is not None else '—'
         rows.append(f'<tr><th>{esc(label)}</th><td>{esc(raw_text)}</td><td>{pr_text}</td><td>{z_text}</td><td>{n}</td></tr>')
         personal.append((label.replace('：',' · '),pr))
-    shape=('pages','rows_per_page','numbers_per_side','global_advance_seconds','advance_rule')
+    shape=('pages','rows_per_page','numbers_per_side','global_advance_seconds','advance_rule','session_limit_seconds')
     baseline=[item for item in previous if item.get('config',{}).get('multi_task') is False
               and item.get('scoring',{}).get('version')==record.get('scoring',{}).get('version')
               and all(item.get('config',{}).get(key)==record.get('config',{}).get(key) for key in shape)]

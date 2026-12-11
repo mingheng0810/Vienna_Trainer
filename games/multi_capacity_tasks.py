@@ -38,7 +38,6 @@ class TaskSession:
         self.tolerance=tolerance
         self.emit=emit or (lambda *args,**kwargs:None)
         self.closed=False
-        self.active=None
         self.last_expired=None
         self.tasks=[]
         self.feedback=''
@@ -55,31 +54,44 @@ class TaskSession:
         timed_indices={i for i,q in enumerate(chosen) if q.timed_required}
         candidates=[i for i in range(1,count) if i not in timed_indices]
         timed_indices.update(rng.sample(candidates,max(0,rng.randint(4,5)-len(timed_indices))))
-        announce=rng.randrange(15,36,5)
+        announce=rng.randrange(10,16)
         for i,question in enumerate(chosen):
-            # At least 65 seconds between prompts; even 15 questions finish
-            # before 21 minutes. Each immediate answer gets 20s after speech.
-            if i:announce+=rng.randrange(65,81,5)
-            due=announce+rng.randrange(30,46,5) if i in timed_indices else None
+            if i:announce+=rng.randrange(10,16)
+            due=((announce+rng.randrange(30,46,5)+4)//5)*5 if i in timed_indices else None
+            # Leave time to remember and answer timed tasks without two timed
+            # response windows competing for the same click.
+            while due is not None and any(t.due_at is not None and abs(t.due_at-due)<=2*tolerance+2 for t in self.tasks):due+=5
             options=list(self.word_bank)
             self.tasks.append(Task(question.id,question.category,question.prompt,question.answer,question.source,
                                    announce,due,due-tolerance if due else announce,
                                    due+tolerance if due else announce+50,options))
 
-    def tick(self,now):
+    @property
+    def active(self):
+        return next((t for t in reversed(self.tasks) if t.status=='active'),None)
+
+    def response_task(self,now):
+        waiting=[t for t in self.tasks if t.status=='active']
+        due=[t for t in waiting if t.due_at is not None and t.opens_at<=now<=t.deadline]
+        if due:return min(due,key=lambda t:t.due_at)
+        immediate=[t for t in waiting if t.due_at is None]
+        return immediate[-1] if immediate else (waiting[-1] if waiting else None)
+
+    def tick(self,now,allow_announce=True):
         announced=[]
         if self.closed:return announced
-        if self.active and now>self.active.deadline:
-            task=self.active;task.status='missed';self.active=None
+        for task in self.tasks:
+            if task.status!='active' or now<=task.deadline:continue
+            task.status='missed'
             self.last_expired=task
             self.emit('question_miss',task.deadline,question_id=task.question_id,
                       expected_answer=task.correct_answer,due_seconds=task.due_at)
             self.feedback='Response window closed.'
-        if self.active is None:
+        if allow_announce:
             pending=next((t for t in self.tasks if t.status=='scheduled'),None)
             if pending and now>=pending.announce_at:
                 pending.status='active';pending.announced_at=now
-                self.active=pending;self.feedback='';announced.append(pending)
+                self.feedback='';announced.append(pending)
                 self.last_expired=None
                 self.emit('question_announced',now,question_id=pending.question_id,category=pending.category,
                           prompt=pending.prompt,due_seconds=pending.due_at,
@@ -97,11 +109,11 @@ class TaskSession:
                   response_open_seconds=task.opens_at,deadline_seconds=task.deadline)
 
     def answer(self,value,now):
-        self.tick(now)
+        self.tick(now,allow_announce=False)
         if value in self.used_answers:
             self.feedback='This answer is already locked for this session.'
             return 'locked'
-        task=self.active
+        task=self.response_task(now)
         if task is None:
             if self.last_expired:
                 expired=self.last_expired;expired.late_attempts+=1
@@ -126,17 +138,16 @@ class TaskSession:
         self.emit('question_'+task.status,now,question_id=task.question_id,category=task.category,
                   selected_answer=value,expected_answer=task.correct_answer,due_seconds=task.due_at,
                   timing_offset_seconds=task.timing_offset_seconds,response_seconds=task.response_seconds)
-        self.active=None
         self.feedback='Answer recorded.'
         return task.status
 
     def finish(self,now):
         if self.closed:return
-        if self.active:
-            self.active.status='missed'
-            self.emit('question_miss',now,question_id=self.active.question_id,
-                      expected_answer=self.active.correct_answer,reason='session_end')
-            self.active=None
+        for task in self.tasks:
+            if task.status!='active':continue
+            task.status='missed'
+            self.emit('question_miss',now,question_id=task.question_id,
+                      expected_answer=task.correct_answer,reason='session_end')
         self.closed=True
 
     def metrics(self):

@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.3"
+APP_VERSION = "v0.9.4"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -261,7 +261,7 @@ def event_details(event):
                    'expected_answer':'正確答案','due_seconds':'指定作答秒數','deadline_seconds':'作答期限秒數',
                    'response_open_seconds':'可作答起始秒數','timing_offset_seconds':'相對指定時間偏差秒數',
                    'response_seconds':'作答反應秒數'})
-    reasons = {"global_3m30":"總時間到3:30，唯一一次強制換頁","manual":"手動Next",
+    reasons = {"session_6m":"總時間到6:00，自動提交目前頁並結束", "global_3m30":"總時間到3:30，唯一一次強制換頁","manual":"手動Next",
                "session_end": "測驗結束仍未作答", "response_timeout": "超過反應時限",
                "no_pending_target": "沒有等待回應的跳格目標", "no_active_square": "沒有正方形目標"}
     def readable(value):

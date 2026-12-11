@@ -37,7 +37,7 @@ class QuestionBankTests(unittest.TestCase):
                 self.assertEqual(len(set(task.options)),30)
                 self.assertEqual(task.options,session.word_bank)
                 self.assertEqual(task.options.count(task.correct_answer),1)
-                self.assertLess(task.deadline,1260)
+                self.assertLess(task.deadline,360)
                 if task.due_at is not None:self.assertEqual(task.due_at%5,0)
         self.assertEqual(counts,{12,13,14,15})
 
@@ -74,7 +74,7 @@ class TimingTests(unittest.TestCase):
         wrong=next(a for a in third.options if a!=third.correct_answer)
         self.assertEqual(other.answer(wrong,third.announce_at+7),'wrong')
         self.assertIn(wrong,other.used_answers)
-        fourth=other.tasks[1];other.tick(fourth.announce_at);other.audio_finished(fourth,fourth.announce_at+5)
+        fourth=other.tasks[1];other.tasks=[fourth];other.tick(fourth.announce_at);other.audio_finished(fourth,fourth.announce_at+5)
         other.tick(fourth.deadline+0.01)
         self.assertEqual(fourth.status,'missed')
         available=next(a for a in fourth.options if a not in other.used_answers)
@@ -107,15 +107,15 @@ class IntegrationTests(unittest.TestCase):
             root=Path(directory)
             with patch.object(theme,'result_path',lambda name:root/name):
                 session=numbers.Session(random.Random(1),started=0,settings={'question_count':12,'voice':False})
-                for second in range(1221):
+                for second in range(361):
                     session.update_questions(second*1000)
-                    task=session.quiz.active
+                    task=session.quiz.response_task(second)
                     if task and (task.due_at is None or second==task.due_at):
                         session.quiz.answer(task.correct_answer,second)
                     session.advance_if_due(second*1000)
-                    if second in (150,350,500,700,1220):session.submit(second*1000)
+                    if second in (60,120,180,260,360):session.submit(second*1000)
                     if session.finished_seconds is not None:break
-                self.assertEqual(session.finished_seconds,1220)
+                self.assertEqual(session.finished_seconds,360)
                 self.assertEqual(session.quiz.metrics()['question_correct'],12)
                 self.assertEqual(session.quiz.metrics()['question_missed'],0)
                 numbers.save_session(session);numbers.save_session(session)

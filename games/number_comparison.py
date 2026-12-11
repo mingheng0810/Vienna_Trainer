@@ -15,6 +15,7 @@ from .question_speech import SpeechPlayer
 
 
 PAGE_COUNT = 6
+SESSION_LIMIT_SECONDS = 360
 PAGE_LIMIT_SECONDS = 210
 ROWS_PER_PAGE = 10
 NUMBERS_PER_SIDE = 5
@@ -106,8 +107,9 @@ class Session:
         self.answered_words = set()
         self.session_log = session_record.SessionLog("number_comparison",
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
-             "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210", **self.settings},
-            scoring={"version": "multi-capacity-v3", "number_comparison_separate": True,
+             "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210",
+             "session_limit_seconds":SESSION_LIMIT_SECONDS, **self.settings},
+            scoring={"version": "multi-capacity-v4", "number_comparison_separate": True,
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
         draw_path=theme.result_path('multi_capacity_draw.json')
@@ -133,8 +135,12 @@ class Session:
 
     def update_questions(self, now=None):
         if not self.quiz or self.finished_seconds is not None:return
-        elapsed = self.elapsed(now)
-        for task in self.quiz.tick(elapsed):
+        elapsed = min(SESSION_LIMIT_SECONDS,self.elapsed(now))
+        if self.speech:
+            if self.speech.task is not None and self.speech.task.status != 'active':self.speech.stop()
+            task=self.speech.update()
+            if task:self.quiz.audio_finished(task,elapsed)
+        for task in self.quiz.tick(elapsed,allow_announce=self.speech is None or self.speech.task is None):
             self.presentation_task = task
             self.selected_word = None
             if self.speech is None or not self.speech.start(task):
@@ -142,14 +148,10 @@ class Session:
                 self.quiz.audio_finished(task, elapsed)
                 if self.audio_failed:
                     self.session_log.event('question_audio_failure',elapsed,question_id=task.question_id)
-        if self.speech:
-            if self.speech.task is not None and self.speech.task.status != 'active':
-                self.speech.stop()
-            task = self.speech.update()
-            if task:self.quiz.audio_finished(task,elapsed)
 
-    def answer_question(self):
+    def answer_question(self,index=None):
         self.update_questions()
+        if index is not None:self.selected_word=index
         if self.quiz is None or self.selected_word is None:return
         outcome = self.quiz.answer(self.bank_options()[self.selected_word], self.elapsed())
         if outcome in ('correct','wrong'):
@@ -181,6 +183,12 @@ class Session:
         return max(0.0, PAGE_LIMIT_SECONDS - self.elapsed(now)) if not self.global_advance_done else None
 
     def advance_if_due(self, now=None):
+        if self.finished_seconds is None and self.elapsed(now)>=SESSION_LIMIT_SECONDS:
+            cutoff=self.started+self.paused_ms+SESSION_LIMIT_SECONDS*1000
+            self.submit(cutoff,reason='session_6m')
+            self.finish_questions(SESSION_LIMIT_SECONDS)
+            self.finished_seconds=SESSION_LIMIT_SECONDS
+            return True
         if self.finished_seconds is None and not self.global_advance_done and self.elapsed(now) >= PAGE_LIMIT_SECONDS:
             self.global_advance_done = True
             self.submit(now, reason="global_3m30")
@@ -231,17 +239,17 @@ class Session:
 
     def make_record(self):
         if self.finished_seconds is None:
-            raise ValueError("All six pages must be submitted before saving.")
+            raise ValueError("The session must finish before saving.")
         if self.record is None:
             totals = {key: sum(page[key] for page in self.page_results)
                       for key in ("correct", "wrong", "missed", "correct_rejections")}
             targets = totals["correct"] + totals["missed"]
-            cells = PAGE_COUNT * ROWS_PER_PAGE * NUMBERS_PER_SIDE
+            cells = len(self.page_results) * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.3", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.4", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
-                status="completed", pages_completed=PAGE_COUNT, targets=targets,
+                status="completed", pages_completed=len(self.page_results), targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
                 hit_rate_percent=round(totals["correct"] / targets * 100, 2) if targets else 0,
                 **totals,
@@ -345,8 +353,8 @@ def intro(screen):
         text(screen, "Multi-Capacity｜刪數字與問答", (500, 114), 33, center=True, bold=True)
         draw_preview(screen, pygame.Rect(210, 161, 580, 267))
         text(screen, "每列左右各五個數字，找出右側與左側劃線目標相同的數字。", (500, 462), 19, center=True)
-        text(screen, "同一列前兩位固定；每頁 10 列，共六頁；總時間到 3:30 只強制換頁一次。", (500, 501), 19, center=True)
-        text(screen, "50 題題庫，每局抽 12～15 題；英文語音，題目文字可選擇顯示。", (500, 540), 17, theme.MUTED, center=True)
+        text(screen, "每頁 10 列，最多六頁；3:30 強制換頁一次；6:00 結束。", (500, 501), 19, center=True)
+        text(screen, "每局抽 12～15 題，約每 10～15 秒播題；題目文字可選。", (500, 540), 17, theme.MUTED, center=True)
         button(screen, start, "前往練習設定")
         text(screen, "Enter 開始    Esc 返回", (500, 662), 17, theme.MUTED, center=True)
         theme.present()
@@ -394,7 +402,7 @@ def pause(screen, session):
 def draw_results(screen, session, status):
     record = session.make_record()
     theme.draw_menu_background(screen)
-    text(screen, "Multi-Capacity｜六頁完成", (500, 108), 34, center=True, bold=True)
+    text(screen, "Multi-Capacity｜本局成績", (500, 108), 34, center=True, bold=True)
     text(screen, f"總時間 {time_text(record['duration_seconds'])}    命中率 {record['hit_rate_percent']:.2f}%", (500, 166), 25, theme.CYAN, center=True)
     text(screen, f"正確劃除 {record['correct']}    誤刪 {record['wrong']}    漏刪 {record['missed']}", (500, 211), 22, center=True)
     if session.quiz:

@@ -18,7 +18,7 @@ class GlobalTimerTests(unittest.TestCase):
         self.assertTrue(s.advance_if_due(210000))
         self.assertEqual(s.page_index,2)
         self.assertEqual(s.page_results[-1]['duration_seconds'],110)
-        for now in (210000,420000,630000,999999):self.assertFalse(s.advance_if_due(now))
+        for now in (210000,300000,359999):self.assertFalse(s.advance_if_due(now))
         self.assertEqual(s.page_index,2)
         self.assertIsNone(s.page_remaining(420000))
 

@@ -53,11 +53,11 @@ class RandomScheduleTests(unittest.TestCase):
             self.assertEqual(len({t.correct_answer for t in s.tasks}),len(s.tasks))
             for t in s.tasks:
                 if by_id[t.question_id].timed_required:self.assertIsNotNone(t.due_at)
-                self.assertLess(t.deadline,1260)
-                if t.due_at:self.assertTrue(30<=t.due_at-t.announce_at<=45)
+                self.assertLess(t.deadline,360)
+                if t.due_at:self.assertTrue(30<=t.due_at-t.announce_at<=80)
             for before,after in zip(s.tasks,s.tasks[1:]):
-                self.assertTrue(65<=after.announce_at-before.announce_at<=80)
-                self.assertGreaterEqual(after.announce_at-before.deadline,10)
+                self.assertTrue(10<=after.announce_at-before.announce_at<=15)
+
         self.assertEqual(len(orders),200);self.assertEqual(len(times),200)
 
     def test_default_launch_remembers_first_question_without_touching_scores(self):

@@ -23,4 +23,4 @@ def render(record,chart):
     offsets=[(q['answered_at']/60,abs(q['timing_offset_seconds'])) for q in questions if q['status']=='correct' and q['timing_offset_seconds'] is not None]
     if response:curves+=chart(response,'立即題：正確作答反應時間（分鐘／秒）',' s')
     if offsets:curves+=chart(offsets,'指定時間題：正確作答時間誤差絕對值（分鐘／秒）',' s')
-    return '<h2>問答成績與當局曲線</h2><p>問答與刪數字分開計分。未出題不算漏答；提前作答會記錄，但仍可等指定時間再送出。指定時間以扣除暫停的總時鐘為準。</p>'+curves+'<p><a href="questions.csv">下載逐題作答 CSV</a></p><div class="scroll"><table><thead><tr><th>題號／類型</th><th>問題與依據</th><th>正確答案</th><th>實際答案</th><th>指定時間</th><th>作答時間</th><th>結果</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
+    return '<h2>問答成績與當局曲線</h2><p>問答與刪數字分開計分。未出題不算漏答；提前作答會記錄，但仍可等指定時間再送出。指定時間以扣除暫停的總時鐘為準。指定時間作答窗內的單擊優先對應該題，其他時間對應最近播報的立即題。</p>'+curves+'<p><a href="questions.csv">下載逐題作答 CSV</a></p><div class="scroll"><table><thead><tr><th>題號／類型</th><th>問題與依據</th><th>正確答案</th><th>實際答案</th><th>指定時間</th><th>作答時間</th><th>結果</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
