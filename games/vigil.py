@@ -63,8 +63,12 @@ class Controller:
             self.joy=pygame.joystick.Joystick(0); self.joy.init()
         else: self.joy=None
     def left_y(self):
-        if not self.joy or self.joy.get_numaxes()<2: return 0.0
-        pygame.event.pump(); return self.joy.get_axis(1)
+        try:
+            if not self.joy or self.joy.get_numaxes()<2: return 0.0
+            pygame.event.pump(); return self.joy.get_axis(1)
+        except pygame.error:
+            self.joy=None
+            return 0.0
 
 def get_screen():
     return theme.set_display((WIDTH, HEIGHT), "VIGIL")

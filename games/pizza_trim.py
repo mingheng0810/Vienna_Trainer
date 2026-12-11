@@ -8,6 +8,7 @@ from datetime import datetime
 
 import pygame
 from pygame._sdl2 import controller as sdl_controller
+from pygame._sdl2.sdl2 import error as SDLError
 
 if __package__:
     from . import difficulty, session_settings, theme, practice_report, session_record
@@ -178,6 +179,15 @@ class Controller:
             self.profile = "Keyboard"
 
     def axes(self):
+        try:
+            return self._axes()
+        except (pygame.error, SDLError):
+            self.joy = None
+            self.gamepad = None
+            self.profile = "Disconnected / Keyboard"
+            return 0.0, 0.0, 0.0
+
+    def _axes(self):
         if self.gamepad is not None:
             if not self.gamepad.attached():
                 self.refresh()

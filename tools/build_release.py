@@ -25,7 +25,7 @@ def main():
           '--workpath',str(ROOT/'build'/'dual'), '--specpath',str(ROOT/'build'),
           '--add-data',str(ROOT/'assets')+':assets']
     if sys.platform=='darwin':
-        args += ['--onedir','--target-arch','x86_64','--osx-bundle-identifier',
+        args += ['--collect-data','pygame','--onedir','--target-arch','x86_64','--osx-bundle-identifier',
                  'com.mingheng0810.vienna-trainer','--icon',str(ROOT/'assets'/'mh-icon.icns')]
     else:
         # Preserve the existing Windows SDL de-duplication in the reviewed spec.

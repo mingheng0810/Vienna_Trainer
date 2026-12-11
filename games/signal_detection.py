@@ -106,10 +106,14 @@ class Controller:
             self.joy = None
 
     def left_y(self):
-        if not self.joy or self.joy.get_numaxes() < 2:
+        try:
+            if not self.joy or self.joy.get_numaxes() < 2:
+                return 0.0
+            pygame.event.pump()
+            return self.joy.get_axis(1)
+        except pygame.error:
+            self.joy = None
             return 0.0
-        pygame.event.pump()
-        return self.joy.get_axis(1)
 
 
 def is_confirm(event):

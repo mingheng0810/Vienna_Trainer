@@ -1,4 +1,6 @@
 import sys
+from games import runtime
+runtime.configure()
 from games import diagnostics
 diagnostics.install()
 from functools import lru_cache
