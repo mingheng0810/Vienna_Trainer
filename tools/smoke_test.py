@@ -22,6 +22,14 @@ def run():
         canvas.blit(label,(100,150))
     for f in (theme.ASSETS/'previews').glob('*.png'):
         assert pygame.image.load(f).get_width()>0
+    from games.multi_capacity_data import QUESTION_BANK
+    assert len(QUESTION_BANK)==50
+    directory=theme.ASSETS/'audio'/'multi_capacity'
+    prompts=json.loads((directory/'prompts.json').read_text(encoding='utf-8'))
+    assert len(prompts)==87
+    for name in prompts:
+        assert (directory/name).is_file()
+        if pygame.mixer.get_init():assert pygame.mixer.Sound(str(directory/name)).get_length()>0
     random.seed(2026)
     points=signal.create_initial_points();missing=None
     for i in range(250):

@@ -9,6 +9,7 @@ a = Analysis(
         ("assets/mh-logo.png", "assets"),
         ("assets/mh-icon.png", "assets"),
         ("assets/previews/*.png", "assets/previews"),
+        ("assets/audio/multi_capacity", "assets/audio/multi_capacity"),
     ],
     hiddenimports=[],
     hookspath=[],

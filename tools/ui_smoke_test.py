@@ -48,15 +48,23 @@ def run():
             state,stats,force=pizza.run_test(screen,0.2,pizza.Controller())
             assert state=='finished' and not stats.session_log.error
             exit_after_drawing(lambda:pizza.result_screen(screen,stats,force))
-            session=numbers.Session(started=pygame.time.get_ticks())
-            numbers.draw_session(screen,session);theme.present()
+            from games.question_speech import SpeechPlayer
+            session=numbers.Session(started=pygame.time.get_ticks()-20000,settings={'show_text':True})
+            session.speech=SpeechPlayer(True)
+            session.update_questions()
+            assert session.quiz.active is not None and not session.audio_failed
+            session.speech.pause();session.speech.resume()
+            for tab in range(3):
+                session.active_tab=tab
+                numbers.draw_session(screen,session);theme.present()
+            session.finish_questions(session.elapsed())
             exit_after_drawing(results_browser.run)
             app.restore_home_display();app.draw_home();theme.present()
             records=list(result_root.rglob('record.json'))
             assert len(records)==3
     info={'ok':True,'platform':sys.platform,'video_driver':pygame.display.get_driver(),
           'framebuffer_pixels':screen.surface.get_size(),'logical_size':screen.get_size(),
-          'native_retina_backend':theme._mac_display is not None,'tested':['home','game_entry','settings','signal_gameplay_result','vigil_gameplay_result','pizza_gameplay_result','number_comparison','results_browser']}
+          'native_retina_backend':theme._mac_display is not None,'tested':['home','game_entry','settings','signal_gameplay_result','vigil_gameplay_result','pizza_gameplay_result','number_comparison','question_audio','reference_tables','results_browser']}
     if theme._mac_display:
         info['window_points']=theme._window.size
     if '--ui-smoke-test-output' in sys.argv:

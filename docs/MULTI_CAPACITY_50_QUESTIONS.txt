@@ -1,0 +1,253 @@
+MH Multi-Capacity — 50-question bank
+Reference: user-provided telephone book and calendar.
+Timing is assigned separately for each session.
+
+q01 [telephone]
+What is Rita Andrews's telephone number?
+Answer: 168-0430
+Source: Telephone book: Andrews, Rita / Phone
+
+q02 [telephone]
+What is Peter Cahall's telephone number?
+Answer: 232-4024
+Source: Telephone book: Cahall, Peter / Phone
+
+q03 [telephone]
+What is Paul Di Pietro's telephone number?
+Answer: 319-2837
+Source: Telephone book: Di Pietro, Paul / Phone
+
+q04 [telephone]
+What is George Fredricks's telephone number?
+Answer: 434-5467
+Source: Telephone book: Fredricks, George / Phone
+
+q05 [telephone]
+What is Thomas Green's telephone number?
+Answer: 554-9601
+Source: Telephone book: Green, Thomas / Phone
+
+q06 [telephone]
+What is Jeffrey Marshall's telephone number?
+Answer: 319-2318
+Source: Telephone book: Marshall, Jeffrey / Phone
+
+q07 [telephone]
+What is Janet McCann's telephone number?
+Answer: 798-7654
+Source: Telephone book: McCann, Janet / Phone
+
+q08 [telephone]
+What is Paula Moore's telephone number?
+Answer: 988-7658
+Source: Telephone book: Moore, Paula / Phone
+
+q09 [telephone]
+What is Karen Newman's telephone number?
+Answer: 833-4852
+Source: Telephone book: Newman, Karen / Phone
+
+q10 [telephone]
+What is Robert Norton's telephone number?
+Answer: 692-8173
+Source: Telephone book: Norton, Robert / Phone
+
+q11 [telephone]
+What is Jennifer Olinger's telephone number?
+Answer: 231-2435
+Source: Telephone book: Olinger, Jennifer / Phone
+
+q12 [telephone]
+What is Bernice Patrick's telephone number?
+Answer: 988-3548
+Source: Telephone book: Patrick, Bernice / Phone
+
+q13 [telephone]
+What is John Smith's telephone number?
+Answer: 437-2866
+Source: Telephone book: Smith, John / Phone
+
+q14 [telephone]
+What is William Stone's telephone number?
+Answer: 532-4024
+Source: Telephone book: Stone, William / Phone
+
+q15 [telephone]
+What is Rachel Williams's telephone number?
+Answer: 692-1990
+Source: Telephone book: Williams, Rachel / Phone
+
+q16 [telephone]
+What is Sharon Wolff's telephone number?
+Answer: 745-4632
+Source: Telephone book: Wolff, Sharon / Phone
+
+q17 [telephone]
+Which street does Thomas Green live on?
+Answer: Chestnut Street
+Source: Telephone book: Green, Thomas
+
+q18 [telephone]
+Which city does George Fredricks live in?
+Answer: Los Angeles
+Source: Telephone book: Fredricks, George
+
+q19 [telephone]
+Which street does Peter Cahall live on?
+Answer: Wall Street
+Source: Telephone book: Cahall, Peter
+
+q20 [telephone]
+Which city does John Smith live in?
+Answer: Dublin
+Source: Telephone book: Smith, John
+
+q21 [calendar]
+What time do you have to call Norbert on Monday?
+Answer: 10:30 AM
+Source: Calendar: Monday AM
+
+q22 [calendar]
+Whom do you have to call on Monday afternoon?
+Answer: Charlotte
+Source: Calendar: Monday PM
+
+q23 [calendar]
+What are you going to do on Monday evening?
+Answer: Movies
+Source: Calendar: Monday Evening
+
+q24 [calendar]
+Whom will you meet on Tuesday morning?
+Answer: Rita Andrews
+Source: Calendar: Tuesday AM
+
+q25 [calendar]
+What time is your meeting with Rita Andrews on Tuesday?
+Answer: 10:00 AM
+Source: Calendar: Tuesday AM
+
+q26 [calendar]
+With whom are you having dinner on Tuesday evening?
+Answer: Mother
+Source: Calendar: Tuesday Evening
+
+q27 [calendar]
+Where do you have to be on Wednesday at nine o'clock?
+Answer: Dentist
+Source: Calendar: Wednesday AM
+
+q28 [calendar]
+Whom do you have to call on Wednesday at eleven thirty?
+Answer: Jeffrey Marshall
+Source: Calendar: Wednesday AM
+
+q29 [calendar]
+Which plant are you visiting on Wednesday afternoon?
+Answer: Sony
+Source: Calendar: Wednesday PM
+
+q30 [calendar]
+Where will you work out on Wednesday evening?
+Answer: Gym
+Source: Calendar: Wednesday Evening
+
+q31 [calendar]
+Whom will you meet on Thursday at eleven o'clock?
+Answer: Thomas Green
+Source: Calendar: Thursday AM
+
+q32 [calendar]
+When do you have a free evening?
+Answer: Thursday evening
+Source: Calendar: Thursday Evening
+
+q33 [calendar]
+What time will you meet Rachel Williams on Friday?
+Answer: 2:00 PM
+Source: Calendar: Friday PM
+
+q34 [calendar]
+What are you going to do on Friday evening?
+Answer: Swimming
+Source: Calendar: Friday Evening
+
+q35 [arithmetic]
+What is three multiplied by six?
+Answer: 18
+Source: 3 × 6
+
+q36 [arithmetic]
+What is six multiplied by seven, then divided by two?
+Answer: 21
+Source: (6 × 7) ÷ 2
+
+q37 [arithmetic]
+What is four multiplied by two?
+Answer: 8
+Source: 4 × 2
+
+q38 [arithmetic]
+What is nine hundred plus three hundred plus twenty?
+Answer: 1220
+Source: 900 + 300 + 20
+
+q39 [arithmetic]
+What is nine hundred plus three hundred plus thirty?
+Answer: 1230
+Source: 900 + 300 + 30
+
+q40 [arithmetic]
+What is one hundred twenty minus forty plus fifteen?
+Answer: 95
+Source: 120 − 40 + 15
+
+q41 [arithmetic]
+What is eighty plus forty, with the result divided by three?
+Answer: 40
+Source: (80 + 40) ÷ 3
+
+q42 [arithmetic]
+What is fifteen multiplied by four?
+Answer: 60
+Source: 15 × 4
+
+q43 [arithmetic]
+What is one hundred forty-four divided by twelve?
+Answer: 12
+Source: 144 ÷ 12
+
+q44 [arithmetic]
+What is two hundred plus fifty minus thirty?
+Answer: 220
+Source: 200 + 50 − 30
+
+q45 [sequence]
+Continue the sequence: two, four, six, eight.
+Answer: 10
+Source: 2, 4, 6, 8 → +2
+
+q46 [sequence]
+Continue the sequence: three, six, nine, twelve.
+Answer: 15
+Source: 3, 6, 9, 12 → +3
+
+q47 [sequence]
+Continue the sequence: five, ten, fifteen, twenty.
+Answer: 25
+Source: 5, 10, 15, 20 → +5
+
+q48 [classification]
+Radio, television, cassette player, typewriter. Which one is different from the others?
+Answer: Typewriter
+Source: The other three are audio or audiovisual playback devices.
+
+q49 [classification]
+Apple, banana, orange, carrot. Which one is different from the others?
+Answer: Carrot
+Source: The other three are fruits in everyday food classification.
+
+q50 [classification]
+Aeroplane, helicopter, glider, ship. Which one is different from the others?
+Answer: Ship
+Source: The other three are aircraft.

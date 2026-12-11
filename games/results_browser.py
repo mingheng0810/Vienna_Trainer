@@ -34,6 +34,9 @@ LABELS = {
 }
 
 
+LABELS.update({key:value for key,value in session_record.LABELS.items() if key.startswith('question')})
+
+
 def result_directories():
     roots = [theme.result_path(".").resolve(), (Path.cwd() / "results").resolve()]
     if sys.platform != "darwin":

@@ -42,6 +42,8 @@ jobs:
         run: python -m pip install pygame==2.6.1 pyinstaller==6.22.3
       - name: Test game logic, assets and drawing
         run: python tools/smoke_test.py
+      - name: Test question scheduling, scoring, audio and saved records
+        run: python -m unittest discover -s tests -v
       - name: Test actual game entry, gameplay and results with isolated records
         run: python main.py --ui-smoke-test
       - name: Build from shared source and version

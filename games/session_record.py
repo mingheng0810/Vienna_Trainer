@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.8.19"
+APP_VERSION = "v0.9.0"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -25,6 +25,10 @@ KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": 
          "tilt_recovered": "恢復直立", "position_out": "偏離目標", "position_recovered": "回到目標",
          "session_end": "結束", "pause": "暫停", "resume": "繼續"}
 ERRORS = {"miss", "false_alarm", "wrong_delete", "missed_delete", "tilt_out", "position_out"}
+KINDS.update({'question_announced':'播報問題','question_audio_finished':'語音結束',
+              'question_correct':'問答正確','question_wrong':'問答答錯','question_miss':'問答漏答',
+              'question_early':'問答提早作答','question_late':'問答逾時作答','question_audio_failure':'語音不可用，改顯示文字'})
+ERRORS.update(('question_wrong','question_miss','question_early','question_late'))
 LABELS = {"correct": "正確次數", "hits": "命中次數", "misses": "漏按次數", "false_alarms": "誤按次數",
           "pending_targets": "尚待回應目標", "corrections": "回到目標次數", "mean_correction_seconds": "平均回復秒數",
           "uncorrected": "尚未回復次數", "time_in_zone": "目標區內秒數", "time_out": "目標區外秒數",
@@ -33,6 +37,11 @@ LABELS = {"correct": "正確次數", "hits": "命中次數", "misses": "漏按�
           "upright_percent": "直立時間 %", "tip_in_zone_percent": "位置對準 %",
           "wrong": "誤刪", "missed": "漏刪", "accuracy_percent": "正確率 %",
           "pages_completed": "完成頁數", "targets": "目標總數", "correct_rejections": "正確保留"}
+LABELS.update({'question_count':'本局題數','questions_presented':'已出題數','questions_not_presented':'尚未出題數',
+               'question_correct':'問答正確','question_wrong':'問答答錯','question_missed':'問答漏答',
+               'question_early_attempts':'提早作答次數','question_late_attempts':'逾時作答次數',
+               'question_accuracy_percent':'問答正確率 %','question_mean_response_seconds':'立即題平均反應秒數',
+               'question_mean_abs_timing_error_seconds':'指定時間題平均絕對誤差秒數'})
 
 
 def stamp():
@@ -190,6 +199,12 @@ class SessionLog:
                        "details_json": json.dumps({k: v for k, v in event.items() if k not in ("event_id", "time_seconds", "kind", "label")}, ensure_ascii=False)}
                       for event in self.events]
             atomic_text(self.path.parent / "events.csv", csv_text(events, ("event_id", "time_seconds", "kind", "label", "details_json")))
+            questions = self.record.get('details',{}).get('questions',[])
+            if questions:
+                fields=('question_id','category','prompt','correct_answer','source','status','announce_at',
+                        'announced_at','audio_finished_at','due_at','opens_at','deadline','selected_answer',
+                        'answered_at','timing_offset_seconds','response_seconds','early_attempts','late_attempts')
+                atomic_text(self.path.parent/'questions.csv',csv_text(questions,fields))
             if self.samples:
                 fields = ["time_seconds"] + sorted({key for row in self.samples for key in row} - {"time_seconds"})
                 atomic_text(self.path.parent / "samples.csv", csv_text(self.samples, fields))
@@ -242,6 +257,10 @@ def event_details(event):
               "duration_seconds": "持續秒數", "end_seconds": "結束秒數", "tilt_degrees": "傾倒角度",
               "limit_degrees": "直立角度上限", "x": "左右位置", "depth": "深度", "radius": "目標半徑",
               "response_window_seconds": "反應時限秒數", "dot_position": "圓圈位置"}
+    labels.update({'question_id':'題號','category':'題型','prompt':'題目','selected_answer':'實際答案',
+                   'expected_answer':'正確答案','due_seconds':'指定作答秒數','deadline_seconds':'作答期限秒數',
+                   'response_open_seconds':'可作答起始秒數','timing_offset_seconds':'相對指定時間偏差秒數',
+                   'response_seconds':'作答反應秒數'})
     reasons = {"session_end": "測驗結束仍未作答", "response_timeout": "超過反應時限",
                "no_pending_target": "沒有等待回應的跳格目標", "no_active_square": "沒有正方形目標"}
     def readable(value):
@@ -303,11 +322,16 @@ def render_report(record):
         curves += line_chart(response, "反應時間（橫軸：分鐘；縱軸：毫秒）", " ms")
     if record["samples"]:
         curves += line_chart([(s["time_seconds"] / 60, abs(s["tilt_degrees"])) for s in record["samples"] if "tilt_degrees" in s], "傾倒角度絕對值（橫軸：分鐘；縱軸：度）", "°")
+    if __package__:
+        from .question_report import render as render_questions
+    else:
+        from question_report import render as render_questions
+    question_section=render_questions(record,line_chart)
     return f'''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(record['game_name'])} 當次報告</title><style>{STYLE}</style><main>
 <h1>{esc(record['game_name'])}｜當次練習報告</h1><p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
 <p class="muted">紀錄編號：{esc(record['record_id'])}<br>所有時間皆為扣除暫停的有效練習時間。漏刪以提交該頁的時間標記，並非推測漏看瞬間。Pizza 為偏離狀態，不代表按錯搖桿。</p>
 <details><summary>練習設定與評分規則</summary><pre>{esc(json.dumps({'config': record['config'], 'scoring': record['scoring']}, ensure_ascii=False, indent=2))}</pre></details><table>{summary}</table>
-<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示持續超標或偏離。共 {len(errors)} 個事件。</p>
+{question_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示持續超標或偏離。共 {len(errors)} 個事件。</p>
 <svg viewBox="0 0 980 {height}" role="img" aria-label="錯誤時間軸">{''.join(timeline)}<text x="125" y="{height - 15}">0:00</text><text x="875" y="{height - 15}">{fmt_time(duration)}</text></svg>
 <h2>當局表現曲線</h2><p class="muted">每分鐘占比＝正確作答 /（正確＋漏答＋誤按／誤刪），與摘要的命中率分母不同。</p>{curves or '<p>此局沒有足夠的逐時資料。</p>'}<h2>事件明細</h2><button onclick="document.querySelectorAll('tr[data-error=&quot;0&quot;]').forEach(r=>r.hidden=!r.hidden)">切換只看錯誤</button><div class="scroll"><table><thead><tr><th>有效時間</th><th>事件</th><th>細節（含頁、列、數字或反應時間）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>本機資料</h2><p><a href="record.json">完整紀錄 JSON</a>・<a href="events.csv">事件 CSV</a>・<a href="../../../index.csv">全部遊戲匯入索引 CSV</a></p><p class="muted">Excel 匯入請以 record_id 作唯一鍵；未完成局和不同設定請分開比較。強制斷電或終止程序可能來不及保存，舊版總分不能還原逐事件時間軸。</p><details><summary>結果畫面</summary><img src="result.png" alt="結果畫面；提前結束的局可能沒有截圖"></details></main></html>'''
@@ -326,6 +350,9 @@ def render_learning_curve(records):
         curves = line_chart(points, "學習曲線：加權分數" if game == "pizza" else "學習曲線：命中率", maximum=100)
         if any(value is not None for _, value in rt):
             curves += line_chart([(i, value * 1000) for i, value in rt if value is not None], "平均反應時間（毫秒）", " ms")
+        if game=='number_comparison' and any('question_accuracy_percent' in r['metrics'] for r in history):
+            curves+=line_chart([(i+1,r['metrics'].get('question_accuracy_percent')) for i,r in enumerate(history)],'問答學習曲線：正確率',maximum=100)
+            curves+=line_chart([(i+1,r['metrics'].get('question_mean_response_seconds')) for i,r in enumerate(history)],'立即問答平均反應秒數',' s')
         links = "".join(f'<li>第 {i + 1} 局・{esc(record["completed_at"])}・{esc(record["metrics"].get(metric, "—"))}・ID {esc(record["record_id"])}</li>' for i, record in enumerate(history))
         note = '<p class="muted">目前只有一局，先顯示資料點；累積第二局後會連成曲線。</p>' if len(history) == 1 else ''
         sections.append(f'<section><h2>{esc(GAMES[game])}・同設定 {len(history)} 局</h2><details><summary>查看這組比較設定</summary><pre>{esc(json.dumps(history[0]["config"], ensure_ascii=False, indent=2))}</pre></details>{note}{curves}<ol>{links}</ol></section>')
