@@ -19,7 +19,7 @@ PHONE_BUTTON=pygame.Rect(849,264,132,62)
 PAUSE_BUTTON=pygame.Rect(824,8,78,32)
 EXIT_BUTTON=pygame.Rect(910,8,66,32)
 BANK_RECT=pygame.Rect(16,547,966,141)
-QUESTION_RECT=pygame.Rect(32,409,782,118)
+QUESTION_RECT=pygame.Rect(849,339,132,117)
 DIALOG_RECT=pygame.Rect(92,60,724,598)
 CLOSE_BUTTON=pygame.Rect(389,608,130,38)
 
@@ -102,16 +102,18 @@ def draw_bank(screen,session):
 
 def draw_prompt(screen,session):
     task=session.quiz.active if session.quiz else None
-    if task:
-        frame(screen,QUESTION_RECT,(255,231,0))
-        visible=session.settings['show_text'] or not session.settings['voice'] or session.audio_failed
-        if visible:
-            value=(f'When the clock reads {clock_text(task.due_at)}, ' if task.due_at is not None else '')+task.prompt
-        else:value='Answer the question at the correct time.' if task.due_at is not None else 'Answer the question.'
-        for i,line in enumerate(wrap(value,750,19)[:4]):text(screen,line,(46,431+i*23),19,(0,0,0),bold=True)
+    visible=session.settings['show_text'] or not session.settings['voice'] or session.audio_failed
+    if task and visible:
+        value=(f'At {clock_text(task.due_at)}: ' if task.due_at is not None else '')+task.prompt
+        size=13
+        lines=wrap(value,130,size)
+        while len(lines)*14>QUESTION_RECT.height and size>10:
+            size-=1;lines=wrap(value,130,size)
+        for i,line in enumerate(lines):text(screen,line,(QUESTION_RECT.x,QUESTION_RECT.y+i*14),size,INK)
     feedback=session.quiz.feedback if session.quiz else ''
     if session.audio_failed:feedback='Audio unavailable. Text enabled.'
-    for i,line in enumerate(wrap(feedback,126,12)[:5]):text(screen,line,(851,350+i*16),12,INK)
+    if not (task and visible):
+        for i,line in enumerate(wrap(feedback,126,12)[:5]):text(screen,line,(851,350+i*16),12,INK)
 
 def draw_popup(screen,kind):
     frame(screen,DIALOG_RECT,PAPER)
@@ -173,7 +175,6 @@ def handle_click(session,position):
             session.last_bank_click=(i,now)
             if previous and previous[0]==i and 0<=now-previous[1]<=350:session.answer_question()
             return None
-    if session.quiz and session.quiz.active and QUESTION_RECT.collidepoint(position):return None
     for row in range(10):
         for column in range(5):
             if cell_rect(row,column).collidepoint(position):session.toggle(row,column);return None
