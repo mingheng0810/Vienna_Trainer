@@ -5,12 +5,13 @@ from datetime import datetime
 import pygame
 
 if __package__:
-    from . import difficulty, session_settings, theme, session_record
+    from . import difficulty, session_settings, theme, session_record, response_input
 else:
     import difficulty
     import session_settings
     import theme
     import session_record
+    import response_input
 
 Difficulty = difficulty.Difficulty
 
@@ -45,6 +46,7 @@ DIFFICULTY_DETAILS = {
 class Stats:
     correct:int=0; misses:int=0; false_alarms:int=0; reaction_times:list=field(default_factory=list)
     session_log: object = field(default=None, repr=False)
+    input_metrics: dict = field(default_factory=dict)
     @property
     def total_targets(self): return self.correct+self.misses
     @property
@@ -103,11 +105,11 @@ def intro_screen(screen):
     while True:
         theme.draw_menu_background(screen)
         title=FONT_L.render('VIGIL 專注力測驗',True,theme.TEXT); screen.blit(title,(WIDTH//2-title.get_width()//2,95))
-        lines=['亮點會沿著 32 個圓圈順時針移動。','一般情況每次跳 1 格。','當亮點突然一次跳 2 格時，請立刻按 X。']
+        lines=['亮點會沿著 32 個圓圈順時針移動。','一般情況每次跳 1 格。','跳 2 格時，按空白鍵 / Enter / 手把 X，隨即放開。']
         y=230
         for line in lines:
             t=FONT_S.render(line,True,theme.TEXT); screen.blit(t,(WIDTH//2-t.get_width()//2,y)); y+=55
-        c=FONT_M.render('X = 繼續    O = 回主頁',True,theme.CYAN); screen.blit(c,(WIDTH//2-c.get_width()//2,470))
+        c=FONT_S.render('空白鍵 / Enter 繼續　Esc 返回｜長按超過 0.3 秒降低練習分數',True,theme.CYAN); screen.blit(c,(WIDTH//2-c.get_width()//2,470))
         theme.present(); clock.tick(FPS)
         for e in theme.events():
             if theme.handle_display_event(e):
@@ -210,7 +212,8 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
     response_window = settings["response_window"]
     generator = JumpGenerator(settings)
     stats = Stats()
-    log = stats.session_log = session_record.SessionLog("vigil", settings, duration, {"version": "vigil-queued-v1"})
+    log = stats.session_log = session_record.SessionLog("vigil", settings, duration, {"version": "vigil-hold-v2", **response_input.SCORING})
+    inputs=response_input.ResponseInput(log)
     active = 0
     pending = deque()
     start = time.perf_counter()
@@ -218,6 +221,8 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
     end = start + duration
 
     def finish(status, elapsed):
+        inputs.close(elapsed,'session_end' if status=='completed' else status)
+        stats.input_metrics=inputs.metrics(stats)
         legacy = None
         if status == "completed":
             try:
@@ -227,7 +232,7 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
                 pass
         metrics = session_record.detection_metrics(stats)
         metrics["pending_targets"] = len(pending) if status != "completed" else 0
-        log.finish(metrics, elapsed, status, legacy)
+        log.finish(metrics, elapsed, status, legacy,details={'inputs':inputs.records})
 
     while True:
         now = time.perf_counter()
@@ -255,12 +260,14 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
 
         resume = False
         for event in theme.events():
+            response=inputs.handle(event,elapsed)
             if theme.handle_display_event(event):
                 continue
             if event.type == pygame.QUIT:
                 finish("aborted", elapsed)
                 return "home", None
             if is_back(event):
+                inputs.close(elapsed,'pause')
                 pause_started = time.perf_counter()
                 log.event("pause", elapsed)
                 action = pause_menu(screen)
@@ -280,19 +287,21 @@ def run_session(screen, duration, level=Difficulty.STANDARD, settings=None):
                 pending = deque((t + pause_length, target_id, active_t) for t, target_id, active_t in pending)
                 resume = True
                 break
-            if is_confirm(event):
+            if response:
                 if pending:
                     stats.correct += 1
                     target_time, target_id, stimulus_time = pending.popleft()
                     stats.reaction_times.append(now - target_time)
                     log.event("correct", elapsed, target_id=target_id, stimulus_seconds=stimulus_time,
-                              reaction_seconds=now - target_time)
+                              reaction_seconds=now - target_time,press_id=inputs.last_press_id)
                 else:
                     stats.false_alarms += 1
-                    log.event("false_alarm", elapsed, reason="no_pending_target")
+                    log.event("false_alarm", elapsed, reason="no_pending_target",press_id=inputs.last_press_id)
         if resume:
             continue
         draw_vigil(screen, active)
+        hint=FONT_S.render('Space / Enter 作答後放開　Esc 暫停｜長按超過0.3秒扣練習分數',True,theme.MUTED)
+        screen.blit(hint,hint.get_rect(center=(500,655)))
         theme.present()
         clock.tick(FPS)
 
@@ -306,11 +315,11 @@ def result_screen(screen, stats, settings):
             True, theme.CYAN
         )
         screen.blit(summary, summary.get_rect(center=(500, 160)))
-        rows=[('Correct',str(stats.correct)),('Miss',str(stats.misses)),('False Alarm',str(stats.false_alarms)),('Hit Rate',f'{stats.hit_rate:.1f} %'),('Mean RT',f'{stats.mean_rt*1000:.0f} ms' if stats.reaction_times else '--'),('Fastest RT',f'{stats.fastest_rt*1000:.0f} ms' if stats.reaction_times else '--')]
-        block_w=440; block_left=(WIDTH-block_w)//2; label_x=block_left+170; value_x=block_left+275; y=205
+        rows=[('練習分數',f"{stats.input_metrics.get('training_score',0):.1f} / 100"),('平均按住',f"{stats.input_metrics['mean_hold_seconds']*1000:.0f} ms" if stats.input_metrics.get('mean_hold_seconds') is not None else "--"),('Correct',str(stats.correct)),('Miss',str(stats.misses)),('False Alarm',str(stats.false_alarms)),('Hit Rate',f'{stats.hit_rate:.1f} %'),('Mean RT',f'{stats.mean_rt*1000:.0f} ms' if stats.reaction_times else '--'),('Fastest RT',f'{stats.fastest_rt*1000:.0f} ms' if stats.reaction_times else '--')]
+        block_w=440; block_left=(WIDTH-block_w)//2; label_x=block_left+170; value_x=block_left+275; y=195
         for label,value in rows:
-            lt=FONT_M.render(label,True,theme.TEXT); vt=FONT_M.render(value,True,theme.TEXT); screen.blit(lt,(label_x-lt.get_width(),y)); screen.blit(vt,(value_x,y)); y+=55
-        h=FONT_S.render('X = 再玩一次    O = 回主頁',True,theme.MUTED); screen.blit(h,(WIDTH//2-h.get_width()//2,HEIGHT-55))
+            lt=FONT_M.render(label,True,theme.TEXT); vt=FONT_M.render(value,True,theme.TEXT); screen.blit(lt,(label_x-lt.get_width(),y)); screen.blit(vt,(value_x,y)); y+=42
+        h=FONT_S.render('空白鍵 / Enter 再玩一次　Esc 回主頁',True,theme.MUTED); screen.blit(h,(WIDTH//2-h.get_width()//2,HEIGHT-55))
         session_record.draw_controls(screen, stats.session_log)
         if stats.session_log:
             stats.session_log.capture(screen)

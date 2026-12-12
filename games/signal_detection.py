@@ -8,11 +8,12 @@ from datetime import datetime
 import pygame
 
 if __package__:
-    from . import theme, session_record, session_settings
+    from . import theme, session_record, session_settings, response_input
 else:
     import theme
     import session_record
     import session_settings
+    import response_input
 
 WIDTH, HEIGHT = 1000, 700
 FPS = 120
@@ -66,6 +67,7 @@ class Stats:
     false_alarms: int = 0
     reaction_times: list = field(default_factory=list)
     session_log: object = field(default=None, repr=False)
+    input_metrics: dict = field(default_factory=dict)
 
     @property
     def total_targets(self):
@@ -394,7 +396,7 @@ def intro_screen(screen):
         lines = [
             "畫面通常有 21 個點，偶爾只消失 1 個，之後換位置補回。",
             "可選黑白底色、固定慢速或隨機節奏；目標維持同樣節奏。",
-            "當 4 個相鄰點形成正方形時，立即按下 X。",
+            "形成正方形時，按空白鍵 / Enter / 手把 X，隨即放開。",
         ]
 
         y = 245
@@ -405,7 +407,7 @@ def intro_screen(screen):
             y += 52
 
         control = FONT_M.render(
-            "X = 繼續    O = 回主頁",
+            "空白鍵 / Enter 繼續　Esc 返回",
             True,
             theme.CYAN
         )
@@ -463,7 +465,8 @@ def run_session(screen, duration, settings=None):
                           "minutes": settings["minutes"], "light_background": light_background,
                           "move_mode": settings["move_mode"],
                           "move_interval_range_seconds": MOVE_RANGES[settings["move_mode"]]}, duration,
-                                                      {"version": "signal-paced-single-square-v3"})
+                                                      {"version": "signal-hold-v4", **response_input.SCORING})
+    inputs=response_input.ResponseInput(log)
     points = create_initial_points()
     missing_point = None
 
@@ -480,6 +483,8 @@ def run_session(screen, duration, settings=None):
     stimulus_active_time = None
 
     def finish(status, elapsed):
+        inputs.close(elapsed,'session_end' if status=='completed' else status)
+        stats.input_metrics=inputs.metrics(stats)
         legacy = None
         if status == "completed":
             try:
@@ -489,7 +494,7 @@ def run_session(screen, duration, settings=None):
                 pass
         metrics = session_record.detection_metrics(stats)
         metrics["pending_targets"] = int(target_active) if status != "completed" else 0
-        log.finish(metrics, elapsed, status, legacy)
+        log.finish(metrics, elapsed, status, legacy,details={'inputs':inputs.records})
 
     while True:
         now = time.perf_counter()
@@ -528,6 +533,7 @@ def run_session(screen, duration, settings=None):
                                       points=[list(point) for point in sorted(points)])["event_id"]
 
         for e in theme.events():
+            response=inputs.handle(e,elapsed)
             if theme.handle_display_event(e):
                 continue
             if e.type == pygame.QUIT:
@@ -535,6 +541,7 @@ def run_session(screen, duration, settings=None):
                 return ("home", None)
 
             if is_back(e):
+                inputs.close(elapsed,'pause')
                 pause_start = time.perf_counter()
                 log.event("pause", elapsed)
                 action = pause_menu(screen)
@@ -568,13 +575,13 @@ def run_session(screen, duration, settings=None):
                     finish("aborted", elapsed)
                     return ("home", None)
 
-            if is_confirm(e):
+            if response:
                 if target_active:
                     rt = now - target_started
 
                     stats.hits += 1
                     stats.reaction_times.append(rt)
-                    log.event("correct", elapsed, target_id=target_id, stimulus_seconds=stimulus_active_time, reaction_seconds=rt)
+                    log.event("correct", elapsed, target_id=target_id, stimulus_seconds=stimulus_active_time, reaction_seconds=rt,press_id=inputs.last_press_id)
 
                     target_active = False
                     target_started = None
@@ -585,9 +592,11 @@ def run_session(screen, duration, settings=None):
 
                 else:
                     stats.false_alarms += 1
-                    log.event("false_alarm", elapsed, reason="no_active_square")
+                    log.event("false_alarm", elapsed, reason="no_active_square",press_id=inputs.last_press_id)
 
         draw_points(screen, points, light_background)
+        hint=FONT_S.render('Space / Enter 作答後放開　Esc 暫停｜長按超過0.3秒扣練習分數',True,(50,50,50) if light_background else theme.MUTED)
+        screen.blit(hint,hint.get_rect(center=(500,655)))
         theme.present()
         clock.tick(FPS)
 
@@ -646,6 +655,8 @@ def result_screen(screen, stats):
             screen.blit(label, label.get_rect(center=(WIDTH // 2, 145)))
 
         rows = [
+            ("練習分數",f"{stats.input_metrics.get('training_score',0):.1f} / 100"),
+            ("平均按住",f"{stats.input_metrics['mean_hold_seconds']*1000:.0f} ms" if stats.input_metrics.get('mean_hold_seconds') is not None else "--"),
             ("Hit", str(stats.hits)),
             ("Miss", str(stats.misses)),
             ("False Alarm", str(stats.false_alarms)),
@@ -667,7 +678,7 @@ def result_screen(screen, stats):
         label_x = block_left + 170
         value_x = block_left + 275
 
-        y = 190
+        y = 175
 
         for label, value in rows:
             lt = FONT_M.render(label, True, theme.TEXT)
@@ -675,10 +686,10 @@ def result_screen(screen, stats):
 
             screen.blit(lt, (label_x - lt.get_width(), y))
             screen.blit(vt, (value_x, y))
-            y += 38
+            y += 29
 
         hint = FONT_S.render(
-            "X = 再玩一次    O = 回主頁",
+            "空白鍵 / Enter 再玩一次　Esc 回主頁",
             True,
             theme.MUTED
         )

@@ -34,7 +34,7 @@ LABELS = {
 }
 
 
-LABELS.update({key:value for key,value in session_record.LABELS.items() if key.startswith('question')})
+LABELS.update({key:value for key,value in session_record.LABELS.items() if key.startswith('question') or key in ('training_score','response_base_score','hold_penalty_points','mean_hold_seconds','max_hold_seconds','response_press_count','long_hold_count','incomplete_hold_count')})
 
 
 def result_directories():
@@ -120,11 +120,11 @@ def load_records(directories=None):
 
 def summary(record):
     row = record["data"]
-    for key, label in (("weighted_score", "加權分數"), ("hit_rate_percent", "命中率"),
+    for key, label in (("training_score", "練習分數"), ("weighted_score", "加權分數"), ("hit_rate_percent", "命中率"),
                        ("accuracy_percent", "正確率"), ("tip_in_zone_percent", "尖端在區"),
                        ("in_zone_percent", "在區比例")):
         if row.get(key) not in (None, ""):
-            unit = "" if key == "weighted_score" else "%"
+            unit = "" if key in ("weighted_score","training_score") else "%"
             return f"{label} {row[key]}{unit}"
     return "查看詳細紀錄"
 
