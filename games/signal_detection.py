@@ -602,40 +602,35 @@ def run_session(screen, duration, settings=None):
 
 
 def draw_current_curves(screen, log):
-    if log is None:
-        return
-    buckets = {}
-    for event in log.events:
-        kind = event["kind"]
-        if kind not in ("correct", "miss", "false_alarm"):
-            continue
-        bucket = int(event["time_seconds"] // 60)
-        row = buckets.setdefault(bucket, [0, 0, []])
-        row[0] += kind == "correct"
-        row[1] += 1
-        if kind == "correct":
-            row[2].append(event["reaction_seconds"] * 1000)
-    accuracy = [(m + 0.5, row[0] / row[1] * 100) for m, row in sorted(buckets.items())]
-    reaction = [(m + 0.5, sum(row[2]) / len(row[2])) for m, row in sorted(buckets.items()) if row[2]]
-    duration = log.record["duration_seconds"] if log.record else 60
-    for x, title, values, maximum in ((95, "當局每分鐘正確作答占比 %", accuracy, 100),
-                                       (525, "當局每分鐘平均反應時間 ms", reaction, max([v for _, v in reaction] or [1000]))):
-        label = FONT_S.render(title, True, theme.CYAN)
-        screen.blit(label, (x, 427))
-        left, top, width, height = x + 35, 461, 325, 61
-        theme.draw.line(screen, theme.MUTED, (left, top), (left, top + height))
-        theme.draw.line(screen, theme.MUTED, (left, top + height), (left + width, top + height))
-        for value, y in ((maximum, top - 8), (0, top + height - 8)):
-            screen.blit(theme.ui_font(12).render(f"{value:.0f}", True, theme.MUTED), (x, y))
-        plotted = [(left + min(minute, duration / 60) / max(1, duration / 60) * width,
-                    top + height - value / max(1, maximum) * height) for minute, value in values]
-        if len(plotted) > 1:
-            theme.draw.lines(screen, theme.CYAN, False, plotted, 2)
-        for point in plotted:
-            theme.draw.circle(screen, theme.CYAN, point, 3)
-        if not values:
-            screen.blit(theme.ui_font(14).render("本局尚無資料", True, theme.MUTED), (left + 85, top + 15))
-        screen.blit(theme.ui_font(12).render(f"0                 有效時間（分鐘）                 {duration / 60:.1f}", True, theme.MUTED), (left, 528))
+    if log is None:return
+    if __package__:
+        from .session_curves import aggregate
+    else:
+        from session_curves import aggregate
+    duration=log.record['duration_seconds'] if log.record else (log.planned_seconds or 60)
+    record=log.record or dict(game='signal_detection',duration_seconds=duration,events=log.events,details={},samples=log.samples)
+    rows=aggregate(record,30 if duration<=600 else 60)
+    charts=(('mean_rt_ms','當局平均反應 ms',None),('error_percent','當局失誤率 %',100),('miss_percent','當局漏按率 %',100))
+    for column,(field,title,maximum) in enumerate(charts):
+        x=55+column*305
+        screen.blit(FONT_S.render(title,True,theme.CYAN),(x,427))
+        values=[r[field] for r in rows if r[field] is not None]
+        maximum=maximum or max([v for v in values] or [1000])
+        left,top,width,height=x+28,461,235,61
+        theme.draw.line(screen,theme.MUTED,(left,top),(left,top+height))
+        theme.draw.line(screen,theme.MUTED,(left,top+height),(left+width,top+height))
+        screen.blit(theme.ui_font(12).render(f'{maximum:.0f}',True,theme.MUTED),(x,top-8))
+        previous=None
+        for row in rows:
+            value=row[field]
+            if value is None:previous=None;continue
+            second=(row['start_seconds']+row['end_seconds'])/2
+            point=(left+second/max(.001,duration)*width,top+height-value/max(1,maximum)*height)
+            if previous is not None:theme.draw.line(screen,theme.CYAN,previous,point,2)
+            theme.draw.circle(screen,theme.CYAN,point,3);previous=point
+        if not values:screen.blit(theme.ui_font(13).render('本段無資料',True,theme.MUTED),(left+50,top+18))
+        caption=f'0:00           有效時間           {int(duration)//60}:{int(duration)%60:02d}'
+        screen.blit(theme.ui_font(12).render(caption,True,theme.MUTED),(left,528))
 
 
 def result_screen(screen, stats):

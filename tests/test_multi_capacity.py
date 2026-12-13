@@ -132,7 +132,7 @@ class IntegrationTests(unittest.TestCase):
                 self.assertIn('questions.csv',report)
                 for row in rows:self.assertIn(row['correct_answer'],report)
                 learning=session_record.render_learning_curve([record])
-                self.assertIn('問答學習曲線',learning)
+                self.assertIn('歷次問答比較',learning)
 
     def test_mouse_submission_and_audio_failure_fallback(self):
         session=numbers.Session(random.Random(8),started=0)

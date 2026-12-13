@@ -266,7 +266,7 @@ class Session:
             cells = len(self.page_results) * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.7", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.8", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=len(self.page_results), targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
@@ -440,7 +440,7 @@ def draw_results(screen, session, status):
             text(screen, value, (140 + column * 180, y), 19, center=True)
     text(screen, status, (500, 554), 16, theme.MUTED, center=True)
     for rect, caption in ((pygame.Rect(220, 573, 280, 25), "T 當次報告 / 錯誤時間軸"),
-                          (pygame.Rect(510, 573, 270, 25), "L 學習曲線")):
+                          (pygame.Rect(510, 573, 270, 25), "L 當局表現曲線")):
         theme.draw.rect(screen, theme.SELECTED, rect, border_radius=4)
         text(screen, caption, rect.center, 15, theme.CYAN, center=True)
     button(screen, pygame.Rect(84, 602, 245, 46), "再練一局")

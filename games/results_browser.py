@@ -203,7 +203,7 @@ def draw_screen(screen, records, game_filter=0, selected=0, metric_page=0, statu
             label(screen, text, (rect.x + 15, rect.y + 2), 17, theme.CYAN)
     label(screen, f"共 {len(filtered)} 筆・第 {page + 1} / {max(1, math.ceil(len(filtered) / 5))} 頁", (32, 579), 16, theme.MUTED)
     for rect, caption in ((pygame.Rect(502, 574, 225, 28), "T 當次報告 / 時間軸"),
-                          (pygame.Rect(740, 574, 228, 28), "L 同設定學習曲線")):
+                          (pygame.Rect(740, 574, 228, 28), "L 當局反應／失誤曲線")):
         theme.draw.rect(screen, theme.SELECTED, rect, border_radius=4)
         label(screen, caption, (rect.x + 9, rect.y + 4), 15)
     buttons = [pygame.Rect(32 + i * 238, 610, 226, 39) for i in range(4)]

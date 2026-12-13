@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.7"
+APP_VERSION = "v0.9.8"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -127,15 +127,29 @@ def rebuild_index(root):
     atomic_text(Path(root) / "index.csv", csv_text(rows, fields))
 
 
+def write_session_curves(directory,record):
+    if __package__:
+        from .session_curves import aggregate,document
+    else:
+        from session_curves import aggregate,document
+    directory=Path(directory)
+    for seconds in (30,60):
+        windows=aggregate(record,seconds)
+        atomic_text(directory/f'session_curve_{seconds}s.csv',csv_text(windows,tuple(windows[0])))
+    target=directory/'session_curve.html'
+    atomic_text(target,document(record,STYLE))
+    return target
+
+
 def open_record(path, curve=False):
     path = Path(path)
     record = json.loads(path.read_text(encoding="utf-8"))
+    curve_path=write_session_curves(path.parent,record)
     if curve:
-        target = path.parents[3] / "learning_curve.html"
-        atomic_text(target, render_learning_curve([r for _, r in read_records(path.parents[3])]))
+        target=curve_path
     else:
-        target = path.parent / "report.html"
-        atomic_text(target, render_report(record))
+        target=path.parent/'report.html'
+        atomic_text(target,render_report(record))
     webbrowser.open(target.resolve().as_uri())
 
 
@@ -221,6 +235,7 @@ class SessionLog:
             if self.samples:
                 fields = ["time_seconds"] + sorted({key for row in self.samples for key in row} - {"time_seconds"})
                 atomic_text(self.path.parent / "samples.csv", csv_text(self.samples, fields))
+            write_session_curves(self.path.parent,self.record)
             atomic_text(self.path.parent / "report.html", render_report(self.record,[r for _,r in read_records(self.path.parents[3])]))
             rebuild_index(self.path.parents[3])
             self.error = ""
@@ -243,14 +258,18 @@ class SessionLog:
             return
         self.persist()
         if curve:
-            self.write_learning_curve()
+            self.write_session_curve()
         else:
             webbrowser.open((self.path.parent / "report.html").resolve().as_uri())
 
-    def write_learning_curve(self):
-        path = self.path.parents[3] / "learning_curve.html"
-        atomic_text(path, render_learning_curve([record for _, record in read_records(self.path.parents[3])]))
+    def write_session_curve(self):
+        path=write_session_curves(self.path.parent,self.record)
         webbrowser.open(path.resolve().as_uri())
+
+    def write_learning_curve(self):
+        # Keep callers from older app versions on the current-session view.
+        self.write_session_curve()
+
 
 
 def esc(value):
@@ -324,20 +343,11 @@ def render_report(record,history=None):
     rows = []
     for event in sorted(record["events"], key=lambda e: (e["time_seconds"], e["event_id"])):
         rows.append(f'<tr id="event-{event["event_id"]}" data-error="{int(event["kind"] in ERRORS)}"><td>{event["time_seconds"]:.3f} 秒</td><td>{esc(event["label"])}</td><td>{esc(event_details(event))}</td></tr>')
-    minutes = {}
-    for event in record["events"]:
-        if event["kind"] in ("correct", "miss", "false_alarm", "wrong_delete", "missed_delete"):
-            bucket = int(event["time_seconds"] // 60)
-            counts = minutes.setdefault(bucket, [0, 0])
-            counts[0] += event["kind"] == "correct"
-            counts[1] += 1
-    accuracy = [(minute + 1, correct / count * 100) for minute, (correct, count) in sorted(minutes.items())]
-    response = [(event["time_seconds"] / 60, event["reaction_seconds"] * 1000) for event in record["events"] if "reaction_seconds" in event]
-    curves = line_chart(accuracy, "每分鐘正確作答占比（橫軸：第幾分鐘）", maximum=100) if accuracy else ""
-    if response:
-        curves += line_chart(response, "反應時間（橫軸：分鐘；縱軸：毫秒）", " ms")
-    if record["samples"]:
-        curves += line_chart([(s["time_seconds"] / 60, abs(s["tilt_degrees"])) for s in record["samples"] if "tilt_degrees" in s], "傾倒角度絕對值（橫軸：分鐘；縱軸：度）", "°")
+    if __package__:
+        from .session_curves import render as render_session_curves
+    else:
+        from session_curves import render as render_session_curves
+    curves=render_session_curves(record)
     if __package__:
         from .question_report import render as render_questions
     else:
@@ -359,18 +369,21 @@ def render_report(record,history=None):
         from comparison_review import render as render_review
     review_section=render_review(record)
     report_title='MH Multi-Capacity｜當次練習報告' if record['game']=='number_comparison' else record['game_name']+'｜當次練習報告'
+    review_link='<a href="#page-review">逐頁回顧</a>・' if record['game']=='number_comparison' else ''
+    quick_nav='<p><a href="#session-curves">當局曲線</a>・'+review_link+'<a href="#session-errors">錯誤時間軸</a></p>'
     summary_section=f'<details><summary>查看所有原始指標</summary><table>{summary}</table></details>' if record['game']=='number_comparison' else f'<table>{summary}</table>'
     return f'''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(record['game_name'])} 當次報告</title><style>{STYLE}</style><main>
-<h1>{esc(report_title)}</h1><p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
+<h1>{esc(report_title)}</h1>{quick_nav}<p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
 <p class="muted">紀錄編號：{esc(record['record_id'])}<br>所有時間皆為扣除暫停的有效練習時間。漏刪以提交該頁的時間標記，並非推測漏看瞬間。Pizza 為偏離狀態，不代表按錯搖桿。</p>
 <details><summary>練習設定與評分規則</summary><pre>{esc(json.dumps({'config': record['config'], 'scoring': record['scoring']}, ensure_ascii=False, indent=2))}</pre></details>{summary_section}
-{review_section}{profile_section}{question_section}{input_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示長按、持續超標或偏離。共 {len(errors)} 個事件。</p>
+{curves}{review_section}{profile_section}{question_section}{input_section}<h2 id="session-errors">錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示長按、持續超標或偏離。共 {len(errors)} 個事件。</p>
 <svg viewBox="0 0 980 {height}" role="img" aria-label="錯誤時間軸">{''.join(timeline)}<text x="125" y="{height - 15}">0:00</text><text x="875" y="{height - 15}">{fmt_time(duration)}</text></svg>
-<h2>當局表現曲線</h2><p class="muted">每分鐘占比＝正確作答 /（正確＋漏答＋誤按／誤刪），與摘要的命中率分母不同。</p>{curves or '<p>此局沒有足夠的逐時資料。</p>'}<h2>事件明細</h2><button onclick="document.querySelectorAll('tr[data-error=&quot;0&quot;]').forEach(r=>r.hidden=!r.hidden)">切換只看錯誤</button><div class="scroll"><table><thead><tr><th>有效時間</th><th>事件</th><th>細節（含頁、列、數字或反應時間）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+<h2>事件明細</h2><button onclick="document.querySelectorAll('tr[data-error=&quot;0&quot;]').forEach(r=>r.hidden=!r.hidden)">切換只看錯誤</button><div class="scroll"><table><thead><tr><th>有效時間</th><th>事件</th><th>細節（含頁、列、數字或反應時間）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>本機資料</h2><p><a href="record.json">完整紀錄 JSON</a>・<a href="events.csv">事件 CSV</a>・<a href="../../../index.csv">全部遊戲匯入索引 CSV</a></p><p class="muted">Excel 匯入請以 record_id 作唯一鍵；未完成局和不同設定請分開比較。強制斷電或終止程序可能來不及保存，舊版總分不能還原逐事件時間軸。</p><details><summary>結果畫面</summary><img src="result.png" alt="結果畫面；提前結束的局可能沒有截圖"></details></main></html>'''
 
 
 def render_learning_curve(records):
+    """Legacy cross-session export; the L button opens session_curve.html."""
     groups = {}
     for record in records:
         if record["status"] == "completed":
@@ -380,19 +393,19 @@ def render_learning_curve(records):
         metric = "weighted_score" if game == "pizza" else "hit_rate_percent"
         points = [(i + 1, record["metrics"].get(metric)) for i, record in enumerate(history)]
         rt = [(i + 1, record["metrics"].get("mean_reaction_seconds")) for i, record in enumerate(history)]
-        curves = line_chart(points, "學習曲線：加權分數" if game == "pizza" else "學習曲線：命中率", maximum=100)
+        curves = line_chart(points, "歷次比較：加權分數" if game == "pizza" else "歷次比較：命中率", maximum=100)
         if any(value is not None for _, value in rt):
             curves += line_chart([(i, value * 1000) for i, value in rt if value is not None], "平均反應時間（毫秒）", " ms")
         if any('training_score' in r['metrics'] for r in history):
-            curves+=line_chart([(i+1,r['metrics'].get('training_score')) for i,r in enumerate(history)],'練習分數學習曲線（含長按扣分）',maximum=100)
+            curves+=line_chart([(i+1,r['metrics'].get('training_score')) for i,r in enumerate(history)],'歷次練習分數（含長按扣分）',maximum=100)
             curves+=line_chart([(i+1,r['metrics']['mean_hold_seconds']*1000) for i,r in enumerate(history) if r['metrics'].get('mean_hold_seconds') is not None],'平均按住時間（毫秒）',' ms')
         if game=='number_comparison' and any('question_accuracy_percent' in r['metrics'] for r in history):
-            curves+=line_chart([(i+1,r['metrics'].get('question_accuracy_percent')) for i,r in enumerate(history)],'問答學習曲線：正確率',maximum=100)
+            curves+=line_chart([(i+1,r['metrics'].get('question_accuracy_percent')) for i,r in enumerate(history)],'歷次問答比較：正確率',maximum=100)
             curves+=line_chart([(i+1,r['metrics'].get('question_mean_response_seconds')) for i,r in enumerate(history)],'立即問答平均反應秒數',' s')
         links = "".join(f'<li>第 {i + 1} 局・{esc(record["completed_at"])}・{esc(record["metrics"].get(metric, "—"))}・ID {esc(record["record_id"])}</li>' for i, record in enumerate(history))
         note = '<p class="muted">目前只有一局，先顯示資料點；累積第二局後會連成曲線。</p>' if len(history) == 1 else ''
         sections.append(f'<section><h2>{esc(GAMES[game])}・同設定 {len(history)} 局</h2><details><summary>查看這組比較設定</summary><pre>{esc(json.dumps(history[0]["config"], ensure_ascii=False, indent=2))}</pre></details>{note}{curves}<ol>{links}</ol></section>')
-    return f'<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MH 學習曲線</title><style>{STYLE}</style><main><h1>歷次練習學習曲線</h1><p>橫軸為同設定的第幾局；只納入已完成局，參數與評分規則不同會分圖。舊版只有 CSV 的局暫不納入此曲線。</p>{"".join(sections) or "<p>尚無已完成的新版紀錄。</p>"}</main></html>'
+    return f'<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MH 歷次成績比較</title><style>{STYLE}</style><main><h1>歷次成績比較</h1><p>橫軸為同設定的第幾局；只納入已完成局，參數與評分規則不同會分圖。舊版只有 CSV 的局暫不納入此曲線。</p>{"".join(sections) or "<p>尚無已完成的新版紀錄。</p>"}</main></html>'
 
 
 def draw_controls(screen, log, y=585, show_status=True):
@@ -401,7 +414,7 @@ def draw_controls(screen, log, y=585, show_status=True):
     import pygame
     font = theme.ui_font(16)
     for rect, label in ((pygame.Rect(215, y, 275, 32), "T 當局曲線 / 錯誤時間軸"),
-                        (pygame.Rect(510, y, 275, 32), "L 同設定學習曲線")):
+                        (pygame.Rect(510, y, 275, 32), "L 當局反應／失誤曲線")):
         theme.draw.rect(screen, theme.SELECTED, rect, border_radius=5)
         screen.blit(font.render(label, True, theme.TEXT), (rect.x + 10, rect.y + 8))
     text = "紀錄儲存失敗，按 R 重試" if log.error else "本局已儲存至 results / records，按 F 開啟資料夾"
