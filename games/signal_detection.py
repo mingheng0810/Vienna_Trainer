@@ -433,6 +433,7 @@ def intro_screen(screen):
 
 
 MOVE_RANGES = {
+    "irregular_pause": (1.5, 5.0),
     "steady": (1.5, 1.5),
     "slower": (2.0, 2.0),
     "very_slow": (2.5, 2.5),
@@ -441,8 +442,17 @@ MOVE_RANGES = {
 }
 
 
+DEFAULT_MOVE_MODE = "irregular_pause"
+PAUSE_PROBABILITY = 0.2
+
+
 def move_interval(settings):
-    low, high = MOVE_RANGES[settings.get("move_mode", "steady")]
+    mode = settings.get("move_mode", DEFAULT_MOVE_MODE)
+    if mode == "irregular_pause":
+        # Timing is independent of targets and responses.
+        low, high = (3.5, 5.0) if random.random() < PAUSE_PROBABILITY else (1.5, 3.0)
+        return random.uniform(low, high)
+    low, high = MOVE_RANGES[mode]
     return random.uniform(low, high)
 
 
@@ -450,7 +460,8 @@ def setup_menu(screen, controller, previous=None):
     return session_settings.choose(screen, "找正方形｜練習設定", [
         ("minutes", "練習時間", [(f"{n} 分鐘", n) for n in range(1, 31)], 29),
         ("light_background", "畫面配色", [("黑底白點", False), ("白底黑點", True)], 0),
-        ("move_mode", "點位變換節奏", [("固定 1.5 秒（預設）", "steady"),
+        ("move_mode", "點位變換節奏", [("不規則＋偶爾停頓（預設）", DEFAULT_MOVE_MODE),
+            ("固定 1.5 秒", "steady"),
             ("固定 2.0 秒", "slower"), ("固定 2.5 秒", "very_slow"), ("隨機 1.2～2.2 秒", "random"),
             ("隨機慢速 1.5～3.0 秒", "random_slow")], 0),
     ], previous, controller)
@@ -459,11 +470,14 @@ def setup_menu(screen, controller, previous=None):
 def run_session(screen, duration, settings=None):
     settings = dict(settings or {"minutes": duration / 60, "light_background": False})
     light_background = settings.get("light_background", False)
-    settings.setdefault("move_mode", "steady")
+    settings.setdefault("move_mode", DEFAULT_MOVE_MODE)
     stats = Stats()
     log = stats.session_log = session_record.SessionLog("signal_detection", {"duration_seconds": duration, "response_window": "until_next_scheduled_change", "disappearance_probability": 0.15,
                           "minutes": settings["minutes"], "light_background": light_background,
                           "move_mode": settings["move_mode"],
+                          "timing_distribution": ({"version": "irregular-pause-v1", "ordinary_range_seconds": [1.5, 3.0],
+                              "pause_probability": PAUSE_PROBABILITY, "pause_range_seconds": [3.5, 5.0]}
+                              if settings["move_mode"] == DEFAULT_MOVE_MODE else {"version": "uniform-v1"}),
                           "move_interval_range_seconds": MOVE_RANGES[settings["move_mode"]]}, duration,
                                                       {"version": "signal-hold-v4", **response_input.SCORING})
     inputs=response_input.ResponseInput(log)
