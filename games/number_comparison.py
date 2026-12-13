@@ -110,7 +110,8 @@ class Session:
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
              "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210",
              "session_limit_seconds":SESSION_LIMIT_SECONDS,'idle_word_bank_shuffle_seconds':IDLE_SHUFFLE_SECONDS, **self.settings},
-            scoring={"version": "multi-capacity-v6", "number_comparison_separate": True,
+            scoring={"version": "multi-capacity-v7", "number_comparison_separate": True,
+                     'question_schedule':'progressive_6m','word_bank_refresh':'replace_consumed_and_reorder',
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
         self.question_page_override=None
@@ -167,9 +168,9 @@ class Session:
         self.update_questions(allow_shuffle=False)
         if index is not None:self.selected_word=index
         if self.quiz is None or self.selected_word is None:return
-        outcome = self.quiz.answer(self.bank_options()[self.selected_word], self.elapsed())
+        value=self.bank_options()[self.selected_word]
+        outcome = self.quiz.answer(value, self.elapsed(),self.page_index+1)
         if outcome in ('correct','wrong'):
-            self.answered_words.add(self.bank_options()[self.selected_word])
             self.selected_word = None
         return outcome
 
@@ -266,7 +267,7 @@ class Session:
             cells = len(self.page_results) * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.9", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.10", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=len(self.page_results), targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),
@@ -373,7 +374,7 @@ def intro(screen):
         draw_preview(screen, pygame.Rect(210, 161, 580, 267))
         text(screen, "每列左右各五個數字，找出右側與左側劃線目標相同的數字。", (500, 462), 19, center=True)
         text(screen, "每頁 10 列，最多六頁；3:30 強制換頁一次；6:00 結束。", (500, 501), 19, center=True)
-        text(screen, "刪數字為主；12～15 題輔助問答，約每 20～25 秒一題，指定時間題 3～5 題。", (500, 540), 16, theme.MUTED, center=True)
+        text(screen, "刪數字為主；12～15 題問答前慢後快，指定時間題 3～5 題。", (500, 540), 16, theme.MUTED, center=True)
         button(screen, start, "前往練習設定")
         text(screen, "Enter 開始    Esc 返回", (500, 662), 17, theme.MUTED, center=True)
         theme.present()

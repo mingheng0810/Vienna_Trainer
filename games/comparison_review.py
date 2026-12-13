@@ -118,7 +118,10 @@ def render(record):
         if snapshots:
             output.append('<details><summary>本頁 Word bank 排列與打亂紀錄</summary>')
             for snapshot in snapshots:
-                output.append(f'<p>{clock(snapshot["time_seconds"])}・'+{'initial':'初始排列','page_start':'本頁開始時排列','idle':'閒置打亂'}.get(snapshot['reason'],snapshot['reason'])+'</p><div class="review-bank">')
+                label={'initial':'初始排列','page_start':'本頁開始時排列','idle':'閒置打亂','answer_refresh':'作答後更新並重排'}.get(snapshot['reason'],snapshot['reason'])
+                replacement=snapshot.get('replacement') if snapshot['reason']=='answer_refresh' else None
+                extra=f'・移除 {esc(replacement["removed"])}，補入 {esc(replacement["added"])}' if replacement else ''
+                output.append(f'<p>{clock(snapshot["time_seconds"])}・{esc(label)}{extra}</p><div class="review-bank">')
                 output.extend(f'<span class="{"locked" if word in snapshot.get("locked",[]) else ""}">{esc(word)}</span>' for word in snapshot['options'])
                 output.append('</div>')
             output.append('</details>')

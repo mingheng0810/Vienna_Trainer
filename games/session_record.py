@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.9"
+APP_VERSION = "v0.9.10"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -30,7 +30,7 @@ KINDS.update({'question_announced':'播報問題','question_audio_finished':'語
               'question_early':'問答提早作答','question_late':'問答逾時作答','question_audio_failure':'語音不可用，改顯示文字'})
 ERRORS.update(('question_wrong','question_miss','question_early','question_late'))
 KINDS.update({'response_down':'按下作答鍵','response_up':'放開作答鍵','response_hold':'按住時間','long_hold':'長按扣分'})
-KINDS['word_bank_shuffle']='閒置打亂答案位置'
+KINDS['word_bank_shuffle']='答案更新／重新排列'
 ERRORS.add('long_hold')
 LABELS = {"correct": "正確次數", "hits": "命中次數", "misses": "漏按次數", "false_alarms": "誤按次數",
           "pending_targets": "尚待回應目標", "corrections": "回到目標次數", "mean_correction_seconds": "平均回復秒數",
@@ -295,6 +295,7 @@ def event_details(event):
                    'response_seconds':'作答反應秒數'})
     labels.update({'press_id':'按鍵編號','input_source':'輸入來源','pressed_at':'按下秒數','released_at':'放開秒數',
                    'hold_seconds':'按住秒數','hold_credit':'長按係數','response_triggered':'是否觸發作答','end_reason':'按住紀錄結束原因'})
+    labels.update({'before':'更新前排列','after':'更新後排列','locked':'本局已使用答案','replacement':'替換選項'})
     reasons = {"session_6m":"總時間到6:00，自動提交目前頁並結束", "global_3m30":"總時間到3:30，唯一一次強制換頁","manual":"手動Next",
                "session_end": "測驗結束仍未作答", "response_timeout": "超過反應時限",
                "no_pending_target": "沒有等待回應的跳格目標", "no_active_square": "沒有正方形目標"}

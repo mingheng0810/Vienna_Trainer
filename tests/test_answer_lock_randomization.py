@@ -21,11 +21,11 @@ class AnswerLockTests(unittest.TestCase):
             view.handle_click(s,view.bank_option_rect(index).center)
             self.assertEqual(first.status,'wrong')
             self.assertIn(second.correct_answer,s.answered_words)
-        with patch.object(pygame.time,'get_ticks',return_value=int((second.due_at or second.announce_at)*1000)):
-            view.handle_click(s,view.bank_option_rect(index).center)
-            self.assertEqual(second.status,'active')
-            self.assertIsNone(second.selected_answer)
-            self.assertIn('locked',s.quiz.feedback)
+        self.assertNotIn(second.correct_answer,s.bank_options())
+        s.quiz.tick(second.announce_at);s.quiz.audio_finished(second,second.announce_at)
+        self.assertEqual(s.quiz.answer(second.correct_answer,second.due_at or second.announce_at),'locked')
+        self.assertEqual(second.status,'active')
+        self.assertIsNone(second.selected_answer)
         s.quiz.tick(second.deadline+0.01)
         self.assertEqual(second.status,'missed')
         self.assertEqual(len(s.quiz.used_answers),1)
@@ -57,8 +57,11 @@ class RandomScheduleTests(unittest.TestCase):
                 if by_id[t.question_id].timed_required:self.assertIsNotNone(t.due_at)
                 self.assertLessEqual(t.deadline,360)
                 if t.due_at:self.assertTrue(30<=t.due_at-t.announce_at<=80)
+            self.assertTrue(300<=s.tasks[-1].announce_at<=310)
+            gaps=[b.announce_at-a.announce_at for a,b in zip(s.tasks,s.tasks[1:])]
+            self.assertGreater(sum(gaps[:3]),sum(gaps[-3:]))
             for before,after in zip(s.tasks,s.tasks[1:]):
-                self.assertTrue(20<=after.announce_at-before.announce_at<=25)
+                self.assertTrue(10<=after.announce_at-before.announce_at<=40)
 
         self.assertEqual(len(orders),200);self.assertEqual(len(times),200)
 

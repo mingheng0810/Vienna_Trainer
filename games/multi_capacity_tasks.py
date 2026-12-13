@@ -2,7 +2,7 @@
 from dataclasses import dataclass,field,asdict
 import random
 from .multi_capacity_data import QUESTION_BANK,ANSWER_POOL
-from .answer_choices import build_word_bank
+from .answer_choices import build_word_bank,hard_distractors
 IDLE_SHUFFLE_SECONDS=30
 
 def clock_text(seconds):
@@ -62,13 +62,16 @@ class TaskSession:
         timed_indices={i for i,q in enumerate(chosen) if q.timed_required}
         candidates=[i for i in range(1,count) if i not in timed_indices]
         timed_indices.update(rng.sample(candidates,max(0,rng.randint(3,5)-len(timed_indices))))
-        announce=rng.randint(15,20)
-        announcements=[announce]
-        for i in range(1,count):
-            # Keep 50 seconds for the final timed question, even with 15 draws.
-            maximum=min(25,310-announce-20*(count-i-1))
-            announce+=rng.randint(20,maximum)
-            announcements.append(announce)
+        # Spread the draw across almost the full session, with decreasing gaps.
+        # Fewer questions get a gentler opening; every draw finishes announcing
+        # at 5:00–5:10, leaving a timed response window before 6:00.
+        first_time=rng.randint(15,20);last_time=rng.randint(300,310)
+        gaps=count-1
+        weights=[2.2-1.2*i/(gaps-1)+rng.uniform(-.04,.04) for i in range(gaps)]
+        total=sum(weights);cumulative=0;announcements=[first_time]
+        for weight in weights:
+            cumulative+=weight
+            announcements.append(round(first_time+(last_time-first_time)*cumulative/total))
         due_times={}
         def assign(indices):
             if not indices:return True
@@ -125,17 +128,34 @@ class TaskSession:
     def reshuffle_if_idle(self,now,page=1):
         if self.closed or self.active is not None:return False
         if now-max(self.last_announced_at,self.last_shuffle_at)<IDLE_SHUFFLE_SECONDS:return False
-        # Never change the answer set or unlock a consumed answer.
-        before=list(self.word_bank)
-        self.rng.shuffle(self.word_bank)
-        if self.word_bank==before:self.word_bank.append(self.word_bank.pop(0))
+        return self.reorder_bank(now,page,'idle')
+
+    def reorder_bank(self,now,page,reason,replaced=None,previous_order=None):
+        current=list(self.word_bank)
+        before=list(previous_order) if previous_order is not None else current
+        positions={word:i for i,word in enumerate(before)}
+        for attempt in range(8):
+            self.rng.shuffle(self.word_bank)
+            if all(positions.get(word)!=i for i,word in enumerate(self.word_bank)):break
+        else:self.word_bank[:]=current[1:]+current[:1]
         self.last_shuffle_at=now
-        entry={'time_seconds':now,'page':page,'reason':'idle','options':list(self.word_bank),'locked':sorted(self.used_answers)}
+        entry={'time_seconds':now,'page':page,'reason':reason,'options':list(self.word_bank),'locked':sorted(self.used_answers)}
+        if replaced:entry['replacement']=replaced
         self.word_bank_history.append(entry)
         for task in self.tasks:
             if task.status=='scheduled':task.options=list(self.word_bank)
-        self.emit('word_bank_shuffle',now,before=before,after=list(self.word_bank),locked=sorted(self.used_answers))
+        self.emit('word_bank_shuffle',now,reason=reason,before=before,after=list(self.word_bank),locked=sorted(self.used_answers),replacement=replaced)
         return True
+
+    def refresh_after_answer(self,value,now,page):
+        # Preserve all still-available correct answers; replace only the word
+        # just consumed, using a fresh unused distractor, then move positions.
+        before=list(self.word_bank)
+        candidates=list(dict.fromkeys(a for q in QUESTION_BANK for a in hard_distractors(q)[:3]))+list(ANSWER_POOL)
+        candidates=list(dict.fromkeys(a for a in candidates if a not in self.word_bank and a not in self.used_answers))
+        replacement=self.rng.choice(candidates)
+        self.word_bank[self.word_bank.index(value)]=replacement
+        self.reorder_bank(now,page,'answer_refresh',{'removed':value,'added':replacement},before)
 
     def audio_finished(self,task,now):
         if task.audio_finished_at is not None or task.status!='active':return
@@ -147,11 +167,14 @@ class TaskSession:
         self.emit('question_audio_finished',now,question_id=task.question_id,
                   response_open_seconds=task.opens_at,deadline_seconds=task.deadline)
 
-    def answer(self,value,now):
+    def answer(self,value,now,page=1):
         self.tick(now,allow_announce=False)
         if value in self.used_answers:
             self.feedback='This answer is already locked for this session.'
             return 'locked'
+        if value not in self.word_bank:
+            self.feedback='This option is no longer available.'
+            return 'unavailable'
         task=self.response_task(now)
         if task is None:
             if self.last_expired:
@@ -177,6 +200,7 @@ class TaskSession:
         self.emit('question_'+task.status,now,question_id=task.question_id,category=task.category,
                   selected_answer=value,expected_answer=task.correct_answer,due_seconds=task.due_at,
                   timing_offset_seconds=task.timing_offset_seconds,response_seconds=task.response_seconds)
+        self.refresh_after_answer(value,now,page)
         self.feedback='Answer recorded.'
         return task.status
 
