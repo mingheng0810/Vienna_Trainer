@@ -10,7 +10,7 @@ import uuid
 import pygame
 from . import theme, session_record, session_settings
 from .multi_capacity_data import CONTACTS as REFERENCE_CONTACTS, CALENDAR as REFERENCE_CALENDAR, ANSWER_POOL
-from .multi_capacity_tasks import TaskSession, clock_text
+from .multi_capacity_tasks import TaskSession, clock_text, IDLE_SHUFFLE_SECONDS
 from .question_speech import SpeechPlayer
 from .answer_choices import BANK_SIZE
 
@@ -109,17 +109,18 @@ class Session:
         self.session_log = session_record.SessionLog("number_comparison",
             {"pages": PAGE_COUNT, "rows_per_page": ROWS_PER_PAGE, "numbers_per_side": NUMBERS_PER_SIDE,
              "global_advance_seconds": PAGE_LIMIT_SECONDS, "advance_rule": "once_at_global_210",
-             "session_limit_seconds":SESSION_LIMIT_SECONDS, **self.settings},
-            scoring={"version": "multi-capacity-v5", "number_comparison_separate": True,
+             "session_limit_seconds":SESSION_LIMIT_SECONDS,'idle_word_bank_shuffle_seconds':IDLE_SHUFFLE_SECONDS, **self.settings},
+            scoring={"version": "multi-capacity-v6", "number_comparison_separate": True,
                      "timed_answer_tolerance_seconds": self.settings['timing_tolerance']})
         self.last_clicks = {}
+        self.question_page_override=None
         draw_path=theme.result_path('multi_capacity_draw.json')
         previous_first=None
         if remember_draw:
             try:previous_first=json.loads(draw_path.read_text(encoding='utf-8')).get('first_question')
             except (OSError,ValueError,AttributeError):pass
         self.quiz = TaskSession(rng, count=self.settings['question_count'] or None,
-                               tolerance=self.settings['timing_tolerance'],emit=self.session_log.event,
+                               tolerance=self.settings['timing_tolerance'],emit=self.question_event,
                                previous_first=previous_first) if self.settings['multi_task'] else None
         if self.quiz:self.answered_words=self.quiz.used_answers
         if remember_draw and self.quiz:
@@ -134,7 +135,17 @@ class Session:
     def bank_options(self):
         return self.quiz.word_bank if self.quiz else ANSWER_POOL[:BANK_SIZE]
 
-    def update_questions(self, now=None):
+    def question_event(self,kind,now,**details):
+        page=self.question_page_override or self.page_index+1
+        quiz=getattr(self,'quiz',None)
+        task=next((t for t in quiz.tasks if t.question_id==details.get('question_id')),None) if quiz else None
+        if task:
+            if kind=='question_announced':task.announced_page=page
+            if kind in ('question_correct','question_wrong'):task.answered_page=page;task.closed_page=page
+            if kind=='question_miss':task.closed_page=page
+        return self.session_log.event(kind,now,page=page,**details)
+
+    def update_questions(self, now=None, allow_shuffle=True):
         if not self.quiz or self.finished_seconds is not None:return
         elapsed = min(SESSION_LIMIT_SECONDS,self.elapsed(now))
         if self.speech:
@@ -149,9 +160,11 @@ class Session:
                 self.quiz.audio_finished(task, elapsed)
                 if self.audio_failed:
                     self.session_log.event('question_audio_failure',elapsed,question_id=task.question_id)
+        if allow_shuffle and (self.speech is None or self.speech.task is None):
+            if self.quiz.reshuffle_if_idle(elapsed,self.page_index+1):self.selected_word=None
 
     def answer_question(self,index=None):
-        self.update_questions()
+        self.update_questions(allow_shuffle=False)
         if index is not None:self.selected_word=index
         if self.quiz is None or self.selected_word is None:return
         outcome = self.quiz.answer(self.bank_options()[self.selected_word], self.elapsed())
@@ -160,8 +173,11 @@ class Session:
             self.selected_word = None
         return outcome
 
-    def finish_questions(self, elapsed):
-        if self.quiz:self.quiz.finish(elapsed)
+    def finish_questions(self, elapsed, page=None):
+        self.question_page_override=page
+        try:
+            if self.quiz:self.quiz.finish(elapsed)
+        finally:self.question_page_override=None
         if self.speech:self.speech.stop()
 
     def elapsed(self, now=None):
@@ -186,8 +202,9 @@ class Session:
     def advance_if_due(self, now=None):
         if self.finished_seconds is None and self.elapsed(now)>=SESSION_LIMIT_SECONDS:
             cutoff=self.started+self.paused_ms+SESSION_LIMIT_SECONDS*1000
+            page=self.page_index+1
             self.submit(cutoff,reason='session_6m')
-            self.finish_questions(SESSION_LIMIT_SECONDS)
+            self.finish_questions(SESSION_LIMIT_SECONDS,page)
             self.finished_seconds=SESSION_LIMIT_SECONDS
             return True
         if self.finished_seconds is None and not self.global_advance_done and self.elapsed(now) >= PAGE_LIMIT_SECONDS:
@@ -236,6 +253,7 @@ class Session:
         self.session_log.finish(metrics, self.elapsed(), status, legacy_path,
                                 details={"pages": self.pages, "page_results": self.page_results,
                                          "questions": self.quiz.records() if self.quiz else [],
+                                         "word_bank_history":self.quiz.word_bank_history if self.quiz else [],
                                          "unsubmitted_page": self.page_index + 1 if status != "completed" else None})
 
     def make_record(self):
@@ -248,7 +266,7 @@ class Session:
             cells = len(self.page_results) * ROWS_PER_PAGE * NUMBERS_PER_SIDE
             now = datetime.now()
             self.record = dict(
-                session_id=self.session_log.record_id, app_version="v0.9.6", date=now.strftime("%Y-%m-%d"),
+                session_id=self.session_log.record_id, app_version="v0.9.7", date=now.strftime("%Y-%m-%d"),
                 time=now.strftime("%H:%M:%S"), duration_seconds=round(self.finished_seconds, 3),
                 status="completed", pages_completed=len(self.page_results), targets=targets,
                 accuracy_percent=round((totals["correct"] + totals["correct_rejections"]) / cells * 100, 2),

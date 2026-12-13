@@ -16,7 +16,7 @@ if __package__:
 else:
     import theme
 
-APP_VERSION = "v0.9.6"
+APP_VERSION = "v0.9.7"
 GAMES = {"vigil": "白點繞圈圈", "signal_detection": "找正方形", "pizza": "Pizza", "number_comparison": "刪數字"}
 STATUS = {"completed": "已完成", "aborted": "提前結束", "restarted": "重新開始"}
 KINDS = {"pattern_change": "點位變換", "target": "目標出現", "correct": "正確作答", "miss": "漏按", "false_alarm": "誤按",
@@ -30,6 +30,7 @@ KINDS.update({'question_announced':'播報問題','question_audio_finished':'語
               'question_early':'問答提早作答','question_late':'問答逾時作答','question_audio_failure':'語音不可用，改顯示文字'})
 ERRORS.update(('question_wrong','question_miss','question_early','question_late'))
 KINDS.update({'response_down':'按下作答鍵','response_up':'放開作答鍵','response_hold':'按住時間','long_hold':'長按扣分'})
+KINDS['word_bank_shuffle']='閒置打亂答案位置'
 ERRORS.add('long_hold')
 LABELS = {"correct": "正確次數", "hits": "命中次數", "misses": "漏按次數", "false_alarms": "誤按次數",
           "pending_targets": "尚待回應目標", "corrections": "回到目標次數", "mean_correction_seconds": "平均回復秒數",
@@ -214,7 +215,8 @@ class SessionLog:
             if questions:
                 fields=('question_id','category','prompt','correct_answer','source','status','announce_at',
                         'announced_at','audio_finished_at','due_at','opens_at','deadline','selected_answer',
-                        'answered_at','timing_offset_seconds','response_seconds','early_attempts','late_attempts')
+                        'answered_at','timing_offset_seconds','response_seconds','early_attempts','late_attempts',
+                        'announced_page','answered_page','closed_page')
                 atomic_text(self.path.parent/'questions.csv',csv_text(questions,fields))
             if self.samples:
                 fields = ["time_seconds"] + sorted({key for row in self.samples for key in row} - {"time_seconds"})
@@ -351,13 +353,18 @@ def render_report(record,history=None):
     else:
         from response_input import render_report as render_inputs
     input_section=render_inputs(record,line_chart)
+    if __package__:
+        from .comparison_review import render as render_review
+    else:
+        from comparison_review import render as render_review
+    review_section=render_review(record)
     report_title='MH Multi-Capacity｜當次練習報告' if record['game']=='number_comparison' else record['game_name']+'｜當次練習報告'
     summary_section=f'<details><summary>查看所有原始指標</summary><table>{summary}</table></details>' if record['game']=='number_comparison' else f'<table>{summary}</table>'
     return f'''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{esc(record['game_name'])} 當次報告</title><style>{STYLE}</style><main>
 <h1>{esc(report_title)}</h1><p>{esc(record['completed_at'])}・{esc(STATUS[record['status']])}・有效練習 {fmt_time(duration)}・{esc(record['app_version'])}</p>
 <p class="muted">紀錄編號：{esc(record['record_id'])}<br>所有時間皆為扣除暫停的有效練習時間。漏刪以提交該頁的時間標記，並非推測漏看瞬間。Pizza 為偏離狀態，不代表按錯搖桿。</p>
 <details><summary>練習設定與評分規則</summary><pre>{esc(json.dumps({'config': record['config'], 'scoring': record['scoring']}, ensure_ascii=False, indent=2))}</pre></details>{summary_section}
-{profile_section}{question_section}{input_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示長按、持續超標或偏離。共 {len(errors)} 個事件。</p>
+{review_section}{profile_section}{question_section}{input_section}<h2>錯誤／偏離時間軸</h2><p>紅色標記可點擊查看事件；長條表示長按、持續超標或偏離。共 {len(errors)} 個事件。</p>
 <svg viewBox="0 0 980 {height}" role="img" aria-label="錯誤時間軸">{''.join(timeline)}<text x="125" y="{height - 15}">0:00</text><text x="875" y="{height - 15}">{fmt_time(duration)}</text></svg>
 <h2>當局表現曲線</h2><p class="muted">每分鐘占比＝正確作答 /（正確＋漏答＋誤按／誤刪），與摘要的命中率分母不同。</p>{curves or '<p>此局沒有足夠的逐時資料。</p>'}<h2>事件明細</h2><button onclick="document.querySelectorAll('tr[data-error=&quot;0&quot;]').forEach(r=>r.hidden=!r.hidden)">切換只看錯誤</button><div class="scroll"><table><thead><tr><th>有效時間</th><th>事件</th><th>細節（含頁、列、數字或反應時間）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>本機資料</h2><p><a href="record.json">完整紀錄 JSON</a>・<a href="events.csv">事件 CSV</a>・<a href="../../../index.csv">全部遊戲匯入索引 CSV</a></p><p class="muted">Excel 匯入請以 record_id 作唯一鍵；未完成局和不同設定請分開比較。強制斷電或終止程序可能來不及保存，舊版總分不能還原逐事件時間軸。</p><details><summary>結果畫面</summary><img src="result.png" alt="結果畫面；提前結束的局可能沒有截圖"></details></main></html>'''

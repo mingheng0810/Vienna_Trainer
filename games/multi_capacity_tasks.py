@@ -3,6 +3,7 @@ from dataclasses import dataclass,field,asdict
 import random
 from .multi_capacity_data import QUESTION_BANK,ANSWER_POOL
 from .answer_choices import build_word_bank
+IDLE_SHUFFLE_SECONDS=30
 
 def clock_text(seconds):
     seconds=int(seconds)
@@ -29,10 +30,16 @@ class Task:
     response_seconds: float|None=None
     early_attempts: int=0
     late_attempts: int=0
+    announced_page: int|None=None
+    answered_page: int|None=None
+    closed_page: int|None=None
 
 class TaskSession:
     def __init__(self,rng=None,count=None,tolerance=2,emit=None,previous_first=None):
         rng=rng or random.Random()
+        self.rng=rng
+        self.last_announced_at=0
+        self.last_shuffle_at=0
         count=count or rng.randint(12,15)
         if count not in range(12,16):raise ValueError('Question count must be 12 to 15.')
         self.tolerance=tolerance
@@ -51,6 +58,7 @@ class TaskSession:
         first=next(i for i,q in enumerate(chosen) if not q.timed_required and q.id!=previous_first)
         chosen[0],chosen[first]=chosen[first],chosen[0]
         self.word_bank=build_word_bank(chosen,rng)
+        self.word_bank_history=[{'time_seconds':0,'page':1,'reason':'initial','options':list(self.word_bank),'locked':[]}]
         timed_indices={i for i,q in enumerate(chosen) if q.timed_required}
         candidates=[i for i in range(1,count) if i not in timed_indices]
         timed_indices.update(rng.sample(candidates,max(0,rng.randint(3,5)-len(timed_indices))))
@@ -106,12 +114,28 @@ class TaskSession:
             pending=next((t for t in self.tasks if t.status=='scheduled'),None)
             if pending and now>=pending.announce_at:
                 pending.status='active';pending.announced_at=now
+                self.last_announced_at=now
                 self.feedback='';announced.append(pending)
                 self.last_expired=None
                 self.emit('question_announced',now,question_id=pending.question_id,category=pending.category,
                           prompt=pending.prompt,due_seconds=pending.due_at,
                           response_open_seconds=pending.opens_at,deadline_seconds=pending.deadline)
         return announced
+
+    def reshuffle_if_idle(self,now,page=1):
+        if self.closed or self.active is not None:return False
+        if now-max(self.last_announced_at,self.last_shuffle_at)<IDLE_SHUFFLE_SECONDS:return False
+        # Never change the answer set or unlock a consumed answer.
+        before=list(self.word_bank)
+        self.rng.shuffle(self.word_bank)
+        if self.word_bank==before:self.word_bank.append(self.word_bank.pop(0))
+        self.last_shuffle_at=now
+        entry={'time_seconds':now,'page':page,'reason':'idle','options':list(self.word_bank),'locked':sorted(self.used_answers)}
+        self.word_bank_history.append(entry)
+        for task in self.tasks:
+            if task.status=='scheduled':task.options=list(self.word_bank)
+        self.emit('word_bank_shuffle',now,before=before,after=list(self.word_bank),locked=sorted(self.used_answers))
+        return True
 
     def audio_finished(self,task,now):
         if task.audio_finished_at is not None or task.status!='active':return

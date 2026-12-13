@@ -12,7 +12,8 @@ def render(record,chart):
     for q in questions:
         due=timestamp(q['due_at']) if q['due_at'] is not None else '立即回答（語音結束後20秒內）'
         offset='—' if q['timing_offset_seconds'] is None else f"{q['timing_offset_seconds']:+.3f} 秒"
-        rows.append(f"<tr><td>{esc(q['question_id'])}<br>{esc(q['category'])}</td><td>{esc(q['prompt'])}<br><small>{esc(q['source'])}</small></td><td>{esc(q['correct_answer'])}</td><td>{esc(q['selected_answer'] or '—')}</td><td>{esc(due)}</td><td>{esc(timestamp(q['answered_at']))}<br>時間偏差 {esc(offset)}</td><td>{esc(status.get(q['status'],q['status']))}<br>提早 {q['early_attempts']}／逾時 {q.get('late_attempts',0)} 次</td></tr>")
+        page=f"出題頁 {q.get('announced_page') or '—'} → 作答／結束頁 {q.get('answered_page') or q.get('closed_page') or '—'}"
+        rows.append(f"<tr id=\"question-{esc(q['question_id'])}\"><td>{esc(q['question_id'])}<br>{esc(q['category'])}</td><td>{esc(q['prompt'])}<br><small>{esc(q['source'])}<br>{esc(page)}</small></td><td>{esc(q['correct_answer'])}</td><td>{esc(q['selected_answer'] or '—')}</td><td>{esc(due)}</td><td>{esc(timestamp(q['answered_at']))}<br>時間偏差 {esc(offset)}</td><td>{esc(status.get(q['status'],q['status']))}<br>提早 {q['early_attempts']}／逾時 {q.get('late_attempts',0)} 次</td></tr>")
     buckets={}
     for event in record['events']:
         if event['kind'] not in ('question_correct','question_wrong','question_miss'):continue

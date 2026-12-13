@@ -91,7 +91,9 @@ def draw_grid(screen,session):
 
 def draw_bank(screen,session):
     frame(screen,BANK_RECT,BANK)
-    text(screen,'Word bank · one click submits and locks the answer · R replay',(27,550),12,INK)
+    caption='Word bank · one click submits and locks the answer · R replay'
+    if session.quiz and session.quiz.last_shuffle_at:caption+=f' · shuffled {clock_text(session.quiz.last_shuffle_at)}'
+    text(screen,caption,(27,550),12,INK)
     for index,value in enumerate(session.bank_options()):
         rect=bank_option_rect(index)
         size=15
