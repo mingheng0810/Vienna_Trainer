@@ -127,8 +127,26 @@ def set_display(size, module=None):
     return _canvas
 
 
+def navigation_event(event):
+    """Map the mouse Back action to the app's existing Escape navigation."""
+    mouse_back=(event.type in (pygame.MOUSEBUTTONDOWN,pygame.MOUSEBUTTONUP)
+                and event.button==pygame.BUTTON_X1)
+    keyboard_back=(event.type in (pygame.KEYDOWN,pygame.KEYUP)
+                   and (event.key==pygame.K_AC_BACK or
+                        (event.key==pygame.K_LEFT and getattr(event,'mod',0)&pygame.KMOD_ALT)))
+    if not mouse_back and not keyboard_back:return event
+    if event.type==pygame.KEYDOWN and getattr(event,'repeat',False):return None
+    down=event.type in (pygame.MOUSEBUTTONDOWN,pygame.KEYDOWN)
+    attributes={'key':pygame.K_ESCAPE,'mod':0,'unicode':'','navigation_source':'mouse_back' if mouse_back else 'browser_back'}
+    for name in ('timestamp','window'):
+        if hasattr(event,name):attributes[name]=getattr(event,name)
+    return pygame.event.Event(pygame.KEYDOWN if down else pygame.KEYUP,attributes)
+
+
 def events():
     for event in pygame.event.get():
+        event=navigation_event(event)
+        if event is None:continue
         if _mac_display:
             _mac_display.refresh()
             _canvas._surface = _mac_display.surface
